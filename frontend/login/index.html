@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ff">
+  <title>Sign In | VisionSort</title>
+  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="reference-tuning.css?v=3">
+</head>
+<body>
+  <main class="auth-layout">
+    <section class="brand-panel" aria-label="VisionSort product inspection platform">
+      <div class="brand-panel-content">
+        <a class="brand-lockup" href="../landing/" aria-label="VisionSort home"><span class="brand-mark">V</span><span><b>VisionSort</b><small>AI Product Inspection Platform</small></span></a>
+        <div class="brand-copy"><p class="overline">SMARTER QUALITY. CLEARER DECISIONS.</p><h1>AI-Powered<br>Product Inspection<br>&amp; <span>Verification</span></h1><p class="brand-description">Detect, classify, and verify visible product findings from images with speed and consistency.</p></div>
+        <div class="inspection-visual" role="img" aria-label="Illustrative product inspection on a production line">
+          <div class="scan-frame"></div><div class="inspection-tag pass-tag">✓ OK</div><div class="inspection-tag defect-tag">× Defect</div>
+        </div>
+        <div class="feature-row"><div><span>ϟ</span><b>Fast<br>Inspection</b></div><div><span>◎</span><b>Consistent<br>Review</b></div><div><span>◇</span><b>Multi-Product<br>Support</b></div><div><span>▥</span><b>Analytics &amp;<br>Reports</b></div></div>
+      </div>
+    </section>
+
+    <section class="form-side">
+      <div class="orb orb-top"></div><div class="orb orb-bottom"></div>
+      <div class="auth-card">
+        <a class="cube-mark" href="../landing/" aria-label="VisionSort home"><span>V</span></a>
+        <h2 id="form-title">Sign In to <span>VisionSort</span></h2>
+        <p class="form-subtitle" id="form-subtitle">Access your inspection dashboard, results, and reports.</p>
+        <form id="auth-form" novalidate>
+          <div class="form-field" id="name-field" hidden><label for="name">Full Name</label><div class="input-wrap"><span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span><input id="name" name="name" autocomplete="name" placeholder="Enter your name"></div></div>
+          <div class="form-field"><label for="email">Email Address</label><div class="input-wrap"><span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path></svg></span><input id="email" name="email" type="email" autocomplete="email" placeholder="Enter your email" required></div></div>
+          <div class="form-field"><label for="password">Password</label><div class="input-wrap"><span class="field-icon lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path></svg></span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" minlength="8" required><button class="visibility-toggle" id="toggle-password" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div></div>
+          <div class="forgot-row" id="forgot-row"><a class="text-button" href="../password-recovery/">Forgot Password?</a></div>
+          <button class="submit-button" id="submit-button" type="submit"><span>↪</span> Sign In</button>
+          <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+        </form>
+        <form id="otp-form" hidden novalidate>
+          <p class="otp-banner" id="otp-banner">Enter the 6-digit verification OTP sent to <strong id="otp-target-email"></strong>.</p>
+          <div class="form-field">
+            <label for="otp-code">Email Verification OTP</label>
+            <div class="input-wrap">
+              <span class="field-icon lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path></svg></span>
+              <input id="otp-code" class="otp-input" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+            </div>
+          </div>
+          <button class="submit-button" id="verify-otp-button" type="submit">Verify OTP &amp; Continue</button>
+          <div class="otp-actions">
+            <button class="text-button" id="resend-otp-button" type="button">Resend OTP</button>
+            <button class="text-button" id="back-to-auth-button" type="button">Change Email / Back</button>
+          </div>
+          <p class="form-message" id="otp-message" role="status" aria-live="polite"></p>
+        </form>
+        <div class="divider"><span></span><b>Or continue with</b><span></span></div>
+        <div class="alternate-actions"><div id="google-button-container" class="google-button-slot"><span>Checking Google sign-in…</span></div><div class="outline-button unavailable" title="QR sign-in is not configured"><b class="qr-mark">▦</b> QR sign-in not configured</div></div>
+        <p class="register-prompt"><span id="account-prompt">Don’t have an account?</span> <button id="register-toggle" type="button">Create an Account</button></p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="script.js?v=4"></script>
+</body>
+</html>
+

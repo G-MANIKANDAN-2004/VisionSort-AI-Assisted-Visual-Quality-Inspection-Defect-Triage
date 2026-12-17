@@ -1,0 +1,3 @@
+.menu-toggle{display:none;border:0;background:#f1eeff;color:#4c2ace;width:35px;height:35px;border-radius:9px;font-size:17px;cursor:pointer}
+.menu-backdrop{display:none}
+@media(max-width:850px){.menu-toggle{display:inline-grid;place-items:center}.menu-open .menu-backdrop{display:block;position:fixed;inset:0;border:0;background:#10152b55;z-index:4;cursor:pointer}}

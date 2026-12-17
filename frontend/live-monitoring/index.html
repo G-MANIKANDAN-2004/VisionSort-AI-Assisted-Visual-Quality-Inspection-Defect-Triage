@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f4ff">
+  <title>Live Inspection Monitoring | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=4">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('visionsort_theme')==='dark'?'dark':'light';</script>
+  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+<body>
+<div class="dashboard-shell" id="dashboard-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="../dashboard/"><span class="brand-eye">◉</span><span>Vision<span>Sort</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"></nav>
+    <section class="model-card"><div class="model-chip">AI</div><b>Inspection Service</b><p id="service-state">Connecting to station…</p><span class="active-state"><i></i> <span id="nav-station-state">Standby</span></span></section>
+    <button class="collapse-button" id="collapse-menu" type="button" aria-label="Toggle sidebar"><span id="collapse-glyph">«</span><span class="collapse-label">Collapse Menu</span></button>
+  </aside>
+  <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+  <div class="dashboard-main">
+    <header class="topbar">
+      <div class="page-title"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation">☰</button><div><h1>Live Inspection Monitoring</h1><p>Camera station, capture progress and automatic product verification.</p></div></div>
+      <div class="top-actions">
+        <label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="Search inspections, products…" aria-label="Search inspections and products"></label>
+        <button class="icon-button" id="notifications" type="button" aria-label="Recent activity">♧<i id="notification-count">0</i></button>
+        <button class="icon-button" id="help" type="button" aria-label="Page help">?</button>
+        <span class="top-divider"></span><button class="profile-button" id="profile-menu" type="button"><span class="avatar" id="avatar">V</span><span><b id="user-name">VisionSort User</b><small id="user-role">Inspector</small></span><span>⌄</span></button>
+      </div><div class="popover" id="header-popover" hidden></div>
+    </header>
+    <main class="content monitor-content">
+      <div class="simulator-notice"><b>Browser camera simulator</b><span>Capture a view, rotate the sample, then capture the next. This demo station is not connected to industrial cameras, sensors, PLCs or a conveyor.</span></div>
+      <section class="station-stats">
+        <article class="monitor-card station-main"><span class="live-indicator" id="station-indicator"></span><div><small>Station 01</small><strong id="station-state">Connecting</strong></div><span class="station-mode" id="station-mode">SIMULATION</span></article>
+        <article class="monitor-card"><small>Configured camera views</small><strong id="camera-count">4</strong><span>logical angles</span></article>
+        <article class="monitor-card"><small>Inspections today</small><strong id="today-count">—</strong><span>from database</span></article>
+        <article class="monitor-card"><small>Latest category</small><strong id="latest-category">Waiting</strong><span id="latest-verdict">No scan submitted</span></article>
+      </section>
+      <section class="monitor-grid">
+        <article class="monitor-card camera-card">
+          <header class="section-head"><div><h2>Camera capture station</h2><p>One browser camera can capture successive product angles.</p></div><span class="connection-pill" id="camera-status">Camera offline</span></header>
+          <div class="camera-preview"><video id="camera-video" autoplay playsinline muted hidden></video><div class="camera-placeholder" id="camera-placeholder"><span>◎</span><b>Start camera to connect the browser capture source</b><small>Camera access requires localhost or HTTPS and your permission.</small></div><canvas id="capture-canvas" hidden></canvas></div>
+          <div class="capture-controls"><button class="secondary-action" id="connect-camera" type="button">Connect Camera</button><label>Capture angle<select id="capture-view"><option>front</option><option>back</option><option>side</option><option>top</option></select></label><button class="primary-action" id="capture-view-btn" type="button" disabled>Capture View</button></div>
+          <div class="capture-list" id="capture-list"><div class="capture-empty">Captured camera views will appear here.</div></div>
+          <div class="scan-actions"><button class="secondary-action" id="clear-captures" type="button">Clear Captures</button><button class="primary-action scan-button" id="run-scan" type="button" disabled>Trigger Automated Inspection</button></div>
+          <p class="monitor-message" id="monitor-message" role="status"></p>
+        </article>
+        <article class="monitor-card progress-card">
+          <header class="section-head"><div><h2>Inspection progress</h2><p id="progress-label">Station ready for a scan.</p></div><span class="state-pill" id="process-state">IDLE</span></header>
+          <ol class="process-steps" id="process-steps"><li data-step="detected"><i>1</i><span><b>Product detected</b><small>Waiting for scan trigger</small></span></li><li data-step="captured"><i>2</i><span><b>Camera views captured</b><small>Capture front, back, side or top</small></span></li><li data-step="classified"><i>3</i><span><b>Category identified</b><small>Requires trained category weights</small></span></li><li data-step="inspected"><i>4</i><span><b>Defects inspected</b><small>Category-specific model verification</small></span></li><li data-step="completed"><i>5</i><span><b>Final result</b><small>Human review remains available</small></span></li></ol>
+          <div class="live-events"><h3>Live station events</h3><div id="event-feed"><p class="event-empty">Waiting for station events…</p></div></div>
+        </article>
+      </section>
+      <section class="monitor-card latest-result" id="latest-result" hidden><div><small>Latest inspection</small><h2 id="result-title">Inspection complete</h2><p id="result-details"></p></div><a class="primary-action" id="result-link" href="../inspection-results/">Open Inspection Results</a></section>
+      <footer class="dashboard-footer"><span>VisionSort · Automated capture prototype</span><span id="connection-label">Connecting…</span></footer>
+    </main>
+  </div>
+</div>
+<script type="module" src="script.js?v=2"></script>
+</body>
+</html>

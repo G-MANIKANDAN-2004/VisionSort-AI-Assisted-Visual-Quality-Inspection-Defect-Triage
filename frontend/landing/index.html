@@ -1,0 +1,85 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="VisionSort helps teams inspect, verify and track quality across manufacturing, agriculture, packaging and more.">
+  <title>VisionSort — Inspect. Verify. Ensure Quality.</title>
+  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="slider.css?v=3">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="VisionSort home"><span class="brand-icon">V</span><span>VisionSort</span></a>
+    <nav aria-label="Main navigation">
+      <a class="current" href="#home">Home</a><a href="#solutions">Solutions</a><a href="#workflow">How It Works</a><a href="#industries">Use Cases</a><a href="#benefits">Why VisionSort</a>
+    </nav>
+    <div class="header-actions"><a class="login-link" href="../login/">Login</a><a class="button button-small" href="../image-inspection/">Get Started</a></div>
+  </header>
+
+  <main id="home">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="eyebrow-pill"><span class="spark">✦</span> AI-POWERED VISUAL INSPECTION</span>
+        <h1 id="hero-title">Inspect. Verify.<br>Ensure Quality.<br>with <span>VisionSort</span></h1>
+        <p>An AI-assisted platform to inspect, detect, classify and verify images across manufacturing, agriculture, packaging and consumer products.</p>
+        <div class="hero-actions"><a class="button" href="../image-inspection/">Start an Inspection <span>→</span></a><a class="button button-outline" href="#workflow"><span class="play">▶</span> See How It Works</a></div>
+        <div class="hero-highlights"><div><b>ϟ</b><span>Faster<br>inspection</span></div><div><b>◎</b><span>Consistent<br>verification</span></div><div><b>◇</b><span>Multiple<br>categories</span></div></div>
+      </div>
+      <div class="hero-visual" role="img" aria-label="Industrial camera inspecting a metal component on a production line">
+        <div class="hero-slides" aria-live="polite" aria-label="Inspection category image carousel">
+          <img class="hero-slide is-active" src="https://images.unsplash.com/photo-1530124566582-a618bc2615dc?auto=format&fit=crop&w=1800&q=90" alt="Steel surface and industrial metal stock">
+          <img class="hero-slide" src="https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&w=1800&q=90" alt="Metal component undergoing industrial inspection">
+          <img class="hero-slide" src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1800&q=90" alt="Electronics circuit board close-up">
+          <img class="hero-slide" src="https://images.unsplash.com/photo-1725502075757-b341ac69b8e4?auto=format&fit=crop&w=1800&q=90" alt="Green leaf with visible brown spots and insect holes">
+          <img class="hero-slide" src="https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=1800&q=90" alt="Plastic bottles and packaging products">
+        </div>
+        <div class="scan-corners"><span id="scan-label">Inspection area</span></div>
+        <div class="detection-box"><span id="marker-label">Illustrative inspection area</span></div>
+        <div class="detection-box agriculture-marker" id="agriculture-hole-marker"><span>Leaf hole · illustrative marking</span></div>
+        <div class="result-panel"><b>Inspection Result</b><strong><i></i> NEEDS REVIEW</strong><div><span>Category</span><b id="hero-category">Steel</b></div><div><span>Next step</span><b>Human verification</b></div><small>AI finding is a decision aid</small></div>
+        <div class="visual-caption"><span class="live-dot"></span> <span id="slide-caption">STEEL INSPECTION</span></div>
+      </div>
+    </section>
+
+    <section class="workflow" id="workflow">
+      <div class="workflow-intro"><span class="section-kicker">HOW VISIONSORT WORKS</span><h2>From image<br>to verified<br>product</h2><p>A complete workflow from image capture through human review.</p></div>
+      <div class="workflow-steps">
+        <article><div class="step-image img-capture" data-workflow-image="0"></div><span class="step-number">01</span><h3 data-workflow-title="0">Capture</h3><p data-workflow-description="0">Upload or capture an image.</p></article><span class="flow-arrow">→</span>
+        <article><div class="step-image img-analyse" data-workflow-image="1"></div><span class="step-number">02</span><h3 data-workflow-title="1">Analyse</h3><p data-workflow-description="1">Check quality and prepare the image.</p></article><span class="flow-arrow">→</span>
+        <article><div class="step-image img-detect" data-workflow-image="2"></div><span class="step-number">03</span><h3 data-workflow-title="2">Detect</h3><p data-workflow-description="2">Locate supported visible findings.</p></article><span class="flow-arrow">→</span>
+        <article><div class="step-image img-classify" data-workflow-image="3"></div><span class="step-number">04</span><h3 data-workflow-title="3">Classify</h3><p data-workflow-description="3">Review labels and confidence.</p></article><span class="flow-arrow">→</span>
+        <article><div class="step-image img-verify" data-workflow-image="4"></div><span class="step-number">05</span><h3 data-workflow-title="4">Verify</h3><p data-workflow-description="4">Confirm a final human decision.</p></article>
+      </div>
+    </section>
+
+    <section class="industries section-wrap" id="industries">
+      <div class="industry-heading"><div><span class="section-kicker blue-kicker">MULTI-CATEGORY INSPECTION</span><h2>Used across<br>diverse images</h2></div><p>Configure product profiles and inspection rules for materials, components, crops and consumer goods.</p></div>
+      <div class="industry-grid">
+        <article class="industry-card steel"><div class="industry-icon">▱</div><div><h3>Steel &amp; Metal</h3><p>Scratch, crack, dent<br>and corrosion checks</p></div></article>
+        <article class="industry-card electronics"><div class="industry-icon">▦</div><div><h3>Electronics</h3><p>Missing parts, solder<br>and surface defects</p></div></article>
+        <article class="industry-card agriculture"><div class="industry-icon">❋</div><div><h3>Agriculture &amp; Greenery</h3><p>Leaf spots, stem damage<br>and crop condition</p></div></article>
+        <article class="industry-card plastic"><div class="industry-icon">♧</div><div><h3>Plastic &amp; Packaging</h3><p>Cracks, deformation<br>and surface finish</p></div></article>
+        <article class="industry-card textiles"><div class="industry-icon">▦</div><div><h3>Textiles</h3><p>Holes, stains, colour<br>and weaving defects</p></div></article>
+        <article class="industry-card automotive"><div class="industry-icon">⌑</div><div><h3>Automotive &amp; Other</h3><p>Parts, components<br>and custom profiles</p></div></article>
+      </div>
+    </section>
+
+    <section class="benefits" id="benefits">
+      <div class="benefit-photo" role="img" aria-label="Inspector reviewing a computer vision quality inspection"></div>
+      <div class="benefit-content" id="solutions"><span class="section-kicker">WHY CHOOSE VISIONSORT?</span><h2>Quality verification<br>you can follow</h2><div class="benefit-grid">
+        <article><b>◈</b><h3>AI-assisted detection</h3><p>Review visible findings and their locations.</p></article>
+        <article><b>▱</b><h3>Product-aware rules</h3><p>Set labels, thresholds and critical defects.</p></article>
+        <article><b>▥</b><h3>Traceable records</h3><p>Keep images, predictions and reviews together.</p></article>
+        <article><b>♢</b><h3>Human verification</h3><p>Confirm or override the proposed decision.</p></article>
+      </div></div>
+    </section>
+
+    <section class="closing-cta"><div class="cta-mark">V</div><div><h2>Ready to transform<br>your quality inspection?</h2></div><p>Bring your images and build a clearer verification process.</p><a class="button" href="../image-inspection/">Get Started Now <span>→</span></a></section>
+  </main>
+  <footer><a class="brand" href="#home"><span class="brand-icon">V</span><span>VisionSort</span></a><span>Image inspection for products, materials and the natural world.</span><a href="../login/">Sign in</a><small>AI findings depend on configured models and training data. A PASS result is not proof of perfection.</small></footer>
+  <script type="module" src="script.js?v=3"></script>
+</body>
+</html>
+
+

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f4ff">
+  <title>Inspection Results | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=4">
+  <link rel="stylesheet" href="style.css?v=8">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('visionsort_theme')==='dark'?'dark':'light';</script>
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+<body>
+<div class="dashboard-shell" id="dashboard-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="../dashboard/"><span class="brand-eye">◉</span><span>Vision<span>Sort</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a class="nav-link" href="../dashboard/"><span>⌂</span><b>Dashboard</b></a>
+      <a class="nav-link" href="../image-inspection/"><span>◎</span><b>Image Inspection</b><i>⌄</i></a>
+      <a class="nav-link active" href="../inspection-results/" id="nav-results" aria-current="page"><span>♧</span><b>Inspection Results</b></a>
+      
+      <a class="nav-link" href="../defect-classification/"><span>◇</span><b>Defect Classification</b></a>
+      <a class="nav-link" href="../inspection-history/"><span>◷</span><b>Inspection History</b></a>
+      <a class="nav-link" href="../inspection-history/"><span>▥</span><b>Inspection History</b></a>
+      <a class="nav-link" href="../product-management/"><span>⬡</span><b>Product Management</b></a>
+      <a class="nav-link" href="../settings/"><span>⚙</span><b>Settings</b></a>
+      <button class="nav-link logout-link" id="logout-button" type="button"><span aria-hidden="true">⇥</span><b>Logout</b></button>
+    </nav>
+    <section class="model-card">
+      <div class="model-chip">AI</div>
+      <b>AI Inspection Model</b>
+      <p>VisionSort vision service</p>
+      <span class="active-state"><i></i> Connected</span>
+    </section>
+    <button class="collapse-button" id="collapse-menu" type="button" aria-label="Toggle sidebar">
+      <span id="collapse-glyph">«</span><span class="collapse-label">Collapse Menu</span>
+    </button>
+  </aside>
+  <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+
+  <div class="dashboard-main">
+    <header class="topbar">
+      <div class="page-title">
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation">☰</button>
+        <span class="page-icon" aria-hidden="true">☑</span>
+        <div class="page-heading">
+        <h1>Inspection Results</h1>
+        <p class="breadcrumbs">
+          <a href="../dashboard/">Home</a> ›
+          <a href="../image-inspection/">Image Inspection</a> ›
+          <b>Inspection Results</b>
+        </p></div>
+      </div>
+      <div class="top-actions">
+        <label class="search-box">
+          <span>⌕</span>
+          <input id="search" type="search" placeholder="Search inspections, products…" aria-label="Search inspections and products">
+        </label>
+        <button class="icon-button" id="notifications" type="button" aria-label="Recent activity">♧<i id="notification-count">0</i></button>
+        <button class="icon-button" id="help" type="button" aria-label="Page help">?</button>
+        <span class="top-divider"></span>
+        <button class="profile-button" id="profile-menu" type="button">
+          <span class="avatar" id="avatar">V</span>
+          <span><b id="user-name">VisionSort User</b><small id="user-role">Inspector</small></span>
+          <span>⌄</span>
+        </button>
+      </div>
+      <div class="popover" id="header-popover" hidden></div>
+    </header>
+
+    <main class="content">
+      <!-- Completion Status Banner -->
+      <section class="completion-banner" id="completion-banner">
+        <div class="completion-left">
+          <span class="completion-check" id="completion-icon">✓</span>
+          <div>
+            <h2 id="completion-title">Loading inspection result</h2>
+            <p id="completion-subtitle">Fetching the inspection record from VisionSort.</p>
+          </div>
+        </div>
+        <span class="sample-tag" id="sample-tag" hidden>Sample Preview</span>
+      </section>
+
+      <!-- Row 1: Original Image | AI Annotated Result | Final Decision | Inspection Details -->
+      <section class="results-top-grid" hidden>
+        <article class="image-card">
+          <div class="image-badge">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
+              <circle cx="7" cy="8" r="1.2" fill="currentColor" stroke="none"/>
+              <path d="m4.5 14 4-4 3 3 2.2-2.2 2.8 3.2"/>
+            </svg>
+            <span>Uploaded Inspection Image</span>
+          </div>
+          <button type="button" class="expand-btn" data-expand="original" aria-label="Expand original image" title="Expand original image">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.5 3.5h4v4M16.5 3.5l-5 5M7.5 16.5h-4v-4M3.5 16.5l5-5"/>
+            </svg>
+          </button>
+          <img id="original-img" alt="Original inspected product">
+        </article>
+
+        <article class="image-card">
+          <div class="image-badge">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="6.5"/>
+              <circle cx="10" cy="10" r="2.2"/>
+              <path d="M10 1.8v2.2m0 12v2.2M1.8 10H4m12 0h2.2"/>
+            </svg>
+            <span>Defect Detection Result</span>
+          </div>
+          <button type="button" class="expand-btn" data-expand="annotated" aria-label="Expand annotated image" title="Expand annotated image">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.5 3.5h4v4M16.5 3.5l-5 5M7.5 16.5h-4v-4M3.5 16.5l5-5"/>
+            </svg>
+          </button>
+          <img id="annotated-img" alt="AI annotated inspection result">
+          <div class="sample-bbox" id="sample-bbox" hidden>
+            <span>Scratch (0.94)</span>
+          </div>
+        </article>
+
+        <article class="panel decision-card" id="decision-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="8" r="4.5"/>
+              <path d="m7.5 12-1 5.5L10 15.8l3.5 1.7-1-5.5"/>
+            </svg>
+            <h2>Final Decision</h2>
+          </div>
+          <div class="verdict-box" id="verdict-box">
+            <span class="verdict-icon" id="verdict-icon">×</span>
+            <strong id="verdict-text">—</strong>
+          </div>
+          <p class="verdict-note" id="verdict-note">The final decision will appear here.</p>
+          <div class="review-status-pill" id="review-status" hidden></div>
+        </article>
+
+        <article class="panel details-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="2.8" width="12" height="14.4" rx="2"/>
+              <path d="M7 7h6M7 10h6M7 13h4"/>
+            </svg>
+            <h2>Inspection Details</h2>
+          </div>
+          <dl class="kv-list">
+            <div><dt>Inspection ID</dt><dd><span class="id-pill" id="detail-id">—</span></dd></div>
+            <div><dt>Date &amp; Time</dt><dd id="detail-time">—</dd></div>
+            <div><dt>Product</dt><dd id="detail-product">—</dd></div>
+            <div><dt>Category</dt><dd id="detail-category">—</dd></div>
+            <div><dt>Material</dt><dd id="detail-material">Not specified</dd></div>
+            <div><dt>Shape &amp; Structure</dt><dd id="detail-shape">—</dd></div>
+            <div><dt>Possible Usage</dt><dd id="detail-usage">—</dd></div>
+            <div><dt>Characteristics</dt><dd id="detail-characteristics">—</dd></div>
+            <div><dt>Condition</dt><dd id="detail-condition">—</dd></div>
+            <div><dt>Suitability</dt><dd id="detail-suitability">—</dd></div>
+            <div><dt>Reference Status</dt><dd id="detail-ref-status">—</dd></div>
+            <div><dt>AI Model</dt><dd id="detail-model">—</dd></div>
+            <div><dt>Mode</dt><dd id="detail-mode">Not recorded</dd></div>
+            <div><dt>Batch / Lot</dt><dd id="detail-batch">Not recorded</dd></div>
+            <div><dt>Processing Time</dt><dd>Not recorded</dd></div>
+            <div><dt>Human Review</dt><dd id="detail-review">Pending</dd></div>
+          </dl>
+        </article>
+      </section>
+
+      <section class="panel multi-view-results" id="multi-view-results" hidden>
+        <div class="card-heading"><span aria-hidden="true">▦</span><h2>Inspection views</h2><small>Each view is analysed independently by its category model.</small></div>
+        <div class="multi-view-gallery" id="multi-view-gallery"></div>
+      </section>
+
+      <!-- Row 2: Detected Defect | Defect Location | Image Quality Assessment -->
+      <section class="results-mid-grid" hidden>
+        <article class="panel defect-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="6.5"/>
+              <circle cx="10" cy="10" r="2.2"/>
+              <path d="M10 1.8v2.2m0 12v2.2M1.8 10H4m12 0h2.2"/>
+            </svg>
+            <h2>Detected Defect</h2>
+            <div class="prediction-tabs" id="prediction-tabs" hidden></div>
+          </div>
+          <div class="defect-body">
+            <div class="defect-crop-wrap">
+              <canvas id="defect-crop" width="110" height="110" aria-label="Zoomed defect preview"></canvas>
+              <span class="crop-empty" id="crop-empty" hidden>No defect</span>
+            </div>
+            <dl class="kv-list compact">
+              <div><dt>Defect Name</dt><dd><strong id="defect-name">—</strong></dd></div>
+              <div><dt>Confidence</dt><dd><span class="conf-pill" id="defect-confidence">—</span></dd></div>
+              <div><dt>Confidence Tier</dt><dd><span class="sev-pill" id="defect-severity">—</span></dd></div>
+            </dl>
+          </div>
+        </article>
+
+        <article class="panel location-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 17.2s5.5-4.7 5.5-9a5.5 5.5 0 1 0-11 0c0 4.3 5.5 9 5.5 9Z"/>
+              <circle cx="10" cy="8.2" r="2"/>
+            </svg>
+            <h2>Defect Location</h2>
+          </div>
+          <p class="bbox-label">Bounding Box (x, y, w, h)</p>
+          <div class="bbox-pill" id="bbox-coords">—</div>
+          <div class="area-row">
+            <span>Affected Area</span>
+            <b>:</b>
+            <strong id="bbox-area">—</strong>
+          </div>
+        </article>
+
+        <article class="panel quality-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
+              <circle cx="7" cy="8" r="1.2" fill="currentColor" stroke="none"/>
+              <path d="m4.5 14 4-4 3 3 2.2-2.2 2.8 3.2"/>
+            </svg>
+            <h2>Image Quality Assessment</h2>
+          </div>
+          <div class="quality-body">
+            <div class="quality-ring" id="quality-ring" style="--q-angle:0deg">
+              <div>
+                <b id="quality-score">—</b>
+                <small>Image Quality Score</small>
+              </div>
+            </div>
+            <ul class="quality-list">
+              <li><i>✓</i><span>Resolution</span><b id="q-resolution">Not measured</b></li>
+              <li><i>✓</i><span>Brightness</span><b id="q-brightness">Not measured</b></li>
+              <li><i>✓</i><span>Contrast</span><b id="q-contrast">Not measured</b></li>
+              <li><i>✓</i><span>Sharpness</span><b id="q-sharpness">Not measured</b></li>
+              <li><i>✓</i><span>Noise</span><b id="q-noise">Not measured</b></li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- Row 3: Inspection Summary | Actions -->
+      <section class="results-bottom-grid">
+        <article class="panel summary-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 16V9m4 7V5m4 11v-5m4 5V7"/>
+            </svg>
+            <h2>Inspection Summary</h2>
+          </div>
+          <div class="summary-stats">
+            <div class="stat-col">
+              <small>AI Prediction</small>
+              <span class="pred-pill NEEDS_REVIEW" id="sum-prediction">—</span>
+            </div>
+            <div class="stat-col">
+              <small>Detected Defects</small>
+              <strong id="sum-count">—</strong>
+            </div>
+            <div class="stat-col">
+              <small>Highest Confidence</small>
+              <span class="conf-pill" id="sum-confidence">—</span>
+            </div>
+            <div class="stat-col">
+              <small>Decision</small>
+              <span class="verdict-pill-sm NEEDS_REVIEW" id="sum-decision">—</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel actions-card">
+          <div class="card-heading">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="2.6"/>
+              <path d="M10 2.5v1.8m0 11.4v1.8M4.7 4.7l1.3 1.3m8 8 1.3 1.3M2.5 10h1.8m11.4 0h1.8M4.7 15.3l1.3-1.3m8-8 1.3-1.3"/>
+            </svg>
+            <h2>Actions</h2>
+          </div>
+          <div class="action-bar">
+            <button type="button" class="act-confirm" id="btn-confirm">✓ &nbsp;Confirm Result</button>
+            <button type="button" class="act-correct" id="btn-correct">✎ &nbsp;Correct Label</button>
+            <button type="button" class="act-review" id="btn-review">◷ &nbsp;Mark for Review</button>
+            <div class="download-wrap">
+              <button type="button" class="act-download" id="btn-download">↓ &nbsp;Download Result ⌄</button>
+              <div class="download-menu" id="download-menu" hidden>
+                <button type="button" id="dl-original">Download Original Image</button>
+                <button type="button" id="dl-annotated">Download Annotated Image</button>
+                <button type="button" id="dl-json">Download JSON Report</button>
+              </div>
+            </div>
+            <button type="button" class="act-delete" id="btn-delete">⌫ &nbsp;Delete</button>
+          </div>
+          <form class="override-form" id="override-form" hidden>
+            <select name="final_verdict" aria-label="Corrected verdict">
+              <option value="PASS">PASS</option>
+              <option value="NEEDS_REVIEW">NEEDS_REVIEW</option>
+              <option value="FAIL">FAIL</option>
+            </select>
+            <input name="reason" type="text" placeholder="Reason or corrected label note…" required>
+            <button type="submit" class="primary-action">Save Correction</button>
+            <button type="button" class="secondary-action" id="cancel-override">Cancel</button>
+          </form>
+          <p class="message" id="review-msg" role="status"></p>
+        </article>
+      </section>
+
+      <footer class="dashboard-footer">
+        <span>VisionSort · Image inspection and quality verification</span>
+        <span id="last-updated">Ready</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<!-- Image Preview Lightbox -->
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox-card" role="dialog" aria-modal="true" aria-label="Expanded inspection image">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close preview">×</button>
+    <img id="lightbox-img" src="" alt="Expanded inspection preview">
+  </div>
+</div>
+
+<script type="module" src="script.js?v=11"></script>
+</body>
+</html>
+
+
+
+
+

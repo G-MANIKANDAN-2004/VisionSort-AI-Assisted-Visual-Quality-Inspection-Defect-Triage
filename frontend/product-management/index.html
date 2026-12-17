@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#21133f">
+  <title>Product Management | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('visionsort_theme')==='dark'?'dark':'light';</script>
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+<body>
+<div class="dashboard-shell" id="dashboard-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="../dashboard/"><span class="brand-mark" aria-hidden="true">V</span><span>VisionSort</span></a>
+    <nav class="primary-nav" aria-label="Main navigation"></nav>
+  </aside>
+  <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+  <div class="dashboard-main">
+    <header class="topbar">
+      <div class="page-title"><h1>Product Management</h1><span></span><p>Manage product profiles and inspection operations</p></div>
+      <div class="top-actions">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search products, IDs, or categories…" aria-label="Search products, IDs, or categories"></label>
+        <button class="icon-button" id="notifications" type="button" aria-label="Recent activity">♧<i id="notification-count">0</i></button>
+        <button class="icon-button" id="help" type="button" aria-label="Help">?</button>
+        <span class="top-divider"></span>
+        <button class="profile-button" id="profile-menu" type="button"><span class="avatar" id="avatar">V</span><span><b id="user-name">VisionSort User</b><small id="user-role">Inspector</small></span><span>⌄</span></button>
+      </div>
+      <div class="popover" id="header-popover" hidden></div>
+    </header>
+
+    <main class="content product-page" id="page">
+      <p class="notice" id="page-message" role="status" aria-live="polite"></p>
+
+      <section class="overview-grid" aria-label="Product overview">
+        <article class="metric-card"><div class="metric-icon violet">◇</div><div class="metric-label">Total Products</div><strong id="total-products">—</strong><small>Product profiles in your workspace</small></article>
+        <article class="metric-card"><div class="metric-icon green">▧</div><div class="metric-label">Categories</div><strong id="total-categories">—</strong><small>Materials and product groups</small></article>
+        <article class="metric-card"><div class="metric-icon blue">✓</div><div class="metric-label">Inspections</div><strong id="total-inspections">—</strong><small id="inspection-caption">Recorded by VisionSort</small></article>
+        <article class="metric-card metric-alert"><div class="metric-icon red">△</div><div class="metric-label">Defect Rate</div><strong id="defect-rate">—</strong><small id="defect-caption">Based on recorded outcomes</small></article>
+        <article class="metric-card profile-metric"><div class="card-heading"><div><span class="mini-icon">⬡</span><b>Product Profiles</b></div><a href="#inventory">View all ↓</a></div><div id="profile-list" class="profile-list"><span class="loading">Loading product profiles…</span></div></article>
+        <article class="metric-card activity-metric"><div class="card-heading"><div><span class="mini-icon bolt">ϟ</span><b>Inspection Activity</b></div><span class="period-tag">Recent</span></div><div class="activity-total"><strong id="activity-total">—</strong><span>inspections</span></div><div class="activity-bars" id="activity-bars" aria-label="Recent daily inspection activity"></div></article>
+      </section>
+
+      <section class="insight-grid">
+        <article class="panel category-panel">
+          <div class="panel-heading"><div><span class="section-icon">◈</span><h3>Product Categories</h3></div><a href="#inventory" class="text-link">View inventory <span>→</span></a></div>
+          <div class="category-grid" id="category-grid"><div class="loading">Loading categories…</div></div>
+        </article>
+        <article class="panel trend-panel">
+          <div class="panel-heading"><div><span class="section-icon trend-icon">⌁</span><h3>Inspection Trend</h3></div><label class="select-wrap"><span class="sr-only">Trend period</span><select id="trend-range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label></div>
+          <div id="trend-chart" class="trend-chart"><div class="loading">Loading inspection activity…</div></div>
+        </article>
+        <article class="panel distribution-panel">
+          <div class="panel-heading"><div><span class="section-icon">⬡</span><h3>Defect Distribution</h3></div></div>
+          <div class="distribution-content"><div class="donut" id="defect-donut"><div><b id="defect-count">0</b><span>findings</span></div></div><ul class="defect-legend" id="defect-legend"><li class="loading">Loading defects…</li></ul></div>
+        </article>
+      </section>
+
+      <section class="panel inventory-panel" id="inventory">
+        <div class="inventory-heading"><div><span class="section-icon">▱</span><div><h3>Product Inventory &amp; Management</h3><p>Product profiles, inspection thresholds and supported defect labels</p></div></div><div class="inventory-actions"><button class="button button-primary" id="add-product" type="button"><span class="plus">＋</span> Add Product</button><button class="button button-outline" id="import-button" type="button">↥ <span>Import</span></button><input id="import-file" type="file" accept=".csv,text/csv" hidden><button class="button button-outline" id="export-button" type="button">⇩ <span>Export</span></button></div></div>
+        <div class="filters-row">
+          <label class="table-search"><span>⌕</span><input id="table-search" type="search" placeholder="Search product name, ID or SKU…"></label>
+          <label class="filter-control"><span>Inspection Status</span><select id="status-filter"><option value="">All Products</option><option value="approved">Approved (PASS)</option><option value="processed">Processed (Any Scan)</option><option value="review">Needs Review</option><option value="failed">Defective (FAIL)</option><option value="none">Not Inspected</option></select></label>
+          <label class="filter-control"><span>Category</span><select id="category-filter"><option value="">All Categories</option></select></label>
+          <label class="filter-control"><span>Model profile</span><select id="threshold-filter"><option value="">All Profiles</option><option value="strict">Strict (≥ 0.75)</option><option value="standard">Standard</option></select></label>
+          <button class="button button-outline refresh-button" id="refresh-button" type="button" title="Refresh products">↻ <span>Refresh</span></button>
+        </div>
+        <div class="pm-selection-bar" aria-label="Product bulk selection">
+          <div class="pm-selection-left">
+            <label class="select-all-control"><input id="select-all-filtered" type="checkbox"> <span>Select All</span></label>
+            <span class="selection-count" id="selection-count">0 selected</span>
+            <button class="clear-selection" id="clear-selection-btn" type="button" hidden>Clear selection</button>
+          </div>
+          <div class="pm-selection-right">
+            <button class="button button-outline danger" id="bulk-delete" type="button" disabled>⌫ <span>Delete Selected</span></button>
+          </div>
+        </div>
+        <div class="table-scroll"><table class="product-table"><thead><tr><th><input id="select-all" type="checkbox" aria-label="Select all products"></th><th>Product ID</th><th>Product Name</th><th>Category</th><th>Inspection Status</th><th>Scans (Approved)</th><th>Defects</th><th>Defect Rate</th><th>Confidence</th><th>Defect Labels</th><th>Actions</th></tr></thead><tbody id="product-rows"><tr><td colspan="11" class="empty-cell">Loading products…</td></tr></tbody></table></div>
+        <div class="table-footer"><span id="result-count">Loading…</span><div class="pagination"><label>Rows <select id="page-size"><option>5</option><option>10</option><option>20</option></select></label><button id="previous-page" type="button" aria-label="Previous page">‹</button><span id="page-number">1 / 1</span><button id="next-page" type="button" aria-label="Next page">›</button></div></div>
+      </section>
+
+      <section class="panel product-detail-panel" id="product-detail-panel" hidden aria-live="polite">
+        <div class="detail-header">
+          <div class="detail-title-group">
+            <div class="detail-thumb" id="detail-thumb">◇</div>
+            <div>
+              <div class="detail-badges">
+                <span class="product-id" id="detail-code">VS-P-0001</span>
+                <span class="category-pill" id="detail-category-pill">Category</span>
+                <span class="status-badge" id="detail-status-badge">Not Inspected</span>
+              </div>
+              <h3 id="detail-name">Select a product</h3>
+              <p id="detail-subtitle">Click any product in the table above to view its details, inspection status, and registered references.</p>
+            </div>
+          </div>
+          <div class="detail-actions" id="detail-actions">
+            <a class="button button-primary" href="../image-inspection/" id="detail-inspect-link">◎ Inspect Product</a>
+            <button class="button button-outline" type="button" id="detail-refs-btn">⌕ References</button>
+            <button class="button button-outline" type="button" id="detail-edit-btn">✎ Edit</button>
+            <button class="button button-outline danger" type="button" id="detail-delete-btn">⌫ Delete</button>
+            <button class="close-dialog" type="button" id="detail-close-btn" aria-label="Close product details">×</button>
+          </div>
+        </div>
+        <div class="detail-grid" id="detail-grid"></div>
+        <div class="detail-analysis-box" id="detail-ai-analysis"></div>
+        <div class="detail-sub-section" id="detail-uploaded-wrap">
+          <h4>Run Inspection Images (Original &amp; AI Annotated)</h4>
+          <div class="detail-inspection-views" id="detail-uploaded-views"><span class="loading">No inspection images recorded yet.</span></div>
+        </div>
+        <div class="detail-sub-section" id="detail-defects-wrap">
+          <h4>Defect Detection Results</h4>
+          <div class="detail-defects-list" id="detail-defects-list"><span class="loading">No defect findings recorded yet.</span></div>
+        </div>
+        <div class="detail-refs-wrap">
+          <h4>Registered Reference Images</h4>
+          <div class="detail-refs-list" id="detail-refs-list"><span class="loading">Select a product to view reference images.</span></div>
+        </div>
+      </section>
+      <footer class="page-foot"><span>VisionSort Product Management</span><span>Product and inspection data is connected to your workspace.</span></footer>
+    </main>
+  </div>
+</div>
+
+<dialog class="product-dialog" id="product-dialog">
+  <form id="product-form" method="dialog">
+    <div class="dialog-heading"><div><span class="section-icon">◇</span><div><h2 id="dialog-title">Add Product</h2><p>Create a product profile for inspections.</p></div></div><button class="close-dialog" id="close-dialog" type="button" aria-label="Close">×</button></div>
+    <input type="hidden" name="id">
+    <label class="form-field">Product name<input name="name" required maxlength="120" placeholder="e.g. Metal Gear"></label>
+    <label class="form-field">Unique product code<input name="product_code" maxlength="80" placeholder="e.g. LAP_001"></label>
+    <label class="form-field">Main category<input name="category" required maxlength="60" list="category-options" placeholder="e.g. Electronics and Electronic Devices"><datalist id="category-options"><option>Electronics and Electronic Devices</option><option>Personal Accessories</option><option>Water Bottles</option><option>Agricultural Products and Machinery</option><option>Tools and Equipment</option><option>Other Materials</option></datalist></label>
+    <label class="form-field">Subcategory<input name="subcategory" maxlength="80" list="subcategory-options" placeholder="e.g. Laptops, Watches, Copper"><datalist id="subcategory-options"><option>Laptops</option><option>Mobile Phones</option><option>Electronic Components</option><option>Watches</option><option>Bags</option><option>Belts</option><option>Shoes</option><option>Stainless Steel</option><option>Copper</option><option>Cultivators</option><option>Farming Tools</option><option>Screwdrivers</option><option>Cutting Blades</option><option>Electronic Repair Tools</option></datalist></label>
+    <div class="form-pair"><label class="form-field">Product type<input name="product_type" maxlength="80" placeholder="e.g. Laptop, RAM, Bottle"></label><label class="form-field">Parent product ID<input name="parent_product_id" type="number" min="1" step="1" placeholder="For an internal component"></label></div>
+    <div class="form-pair"><label class="form-field">Manufacturer<input name="manufacturer" maxlength="120"></label><label class="form-field">Model number<input name="model_number" maxlength="120"></label></div>
+    <label class="form-field">Material<input name="material" maxlength="80" placeholder="e.g. Copper, stainless steel, aluminium"></label>
+    <label class="form-field">Defect labels <small>Comma separated</small><textarea name="defect_labels" rows="2" placeholder="Scratch, dent, crack"></textarea></label>
+    <label class="form-field">Critical labels <small>Comma separated</small><textarea name="critical_labels" rows="2" placeholder="Crack"></textarea></label>
+    <div class="form-pair"><label class="form-field">Confidence threshold<input name="conf_threshold" type="number" min="0.05" max="0.99" step="0.01" value="0.6" required></label><label class="form-field">Failure count<input name="fail_count" type="number" min="1" max="20" step="1" value="2" required></label></div>
+    <p class="dialog-message" id="dialog-message" role="status"></p><div class="dialog-actions"><button class="button button-outline" id="cancel-dialog" type="button">Cancel</button><button class="button button-primary" id="save-product" type="submit" value="save">Save Product</button></div>
+  </form>
+</dialog>
+<script type="module" src="script.js?v=8"></script>
+</body>
+</html>

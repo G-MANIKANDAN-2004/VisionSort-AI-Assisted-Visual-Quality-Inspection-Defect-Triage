@@ -1,0 +1,3 @@
+@import url('../login/style.css?v=3');
+@import url('../login/reference-tuning.css?v=3');
+.recovery-card{max-width:650px}.recovery-card .text-button{text-decoration:none}.recovery-card #email-field[hidden],.recovery-card #otp-field[hidden],.recovery-card #password-field[hidden],.recovery-card #confirm-field[hidden],.recovery-card #recovery-otp-actions[hidden]{display:none}.recovery-card .form-message{line-height:1.45}.recovery-card .form-message:empty{min-height:8px}

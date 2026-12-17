@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#20113e">
+  <title>Inspection History | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=5">
+  <link rel="stylesheet" href="style.css?v=4">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('visionsort_theme') === 'dark' ? 'dark' : 'light';</script>
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+
+<body>
+  <div class="dashboard-shell" id="dashboard-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="../dashboard/"><span class="brand-mark"
+          aria-hidden="true">⬡</span><span>VisionSort<small>AI Defect Inspection</small></span></a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a class="nav-link" href="../dashboard/"><span>⌂</span><b>Dashboard</b></a>
+        <a class="nav-link" href="../image-inspection/"><span>▧</span><b>Image Inspection</b></a>
+        <a class="nav-link" href="../defect-classification/"><span>▤</span><b>Defect Classification</b></a>
+        <a class="nav-link active" href="../inspection-history/" aria-current="page"><span>◷</span><b>Inspection
+            History</b></a>
+        <a class="nav-link" href="../product-management/"><span>▱</span><b>Dataset &amp; Categories</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>▥</span><b>Inspection History</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>▣</span><b>Inspection History</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>▤</span><b>Inspection History</b></a>
+        <a class="nav-link" href="../settings/"><span>⚙</span><b>Settings</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>ⓘ</span><b>Inspection History</b></a>
+      </nav>
+      <section class="sidebar-promo"><strong>AI-Powered</strong><span>Visual Quality Inspection</span></section>
+    </aside>
+    <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+
+    <div class="dashboard-main">
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu">☰</button>
+        <label class="global-search"><span>⌕</span><input id="search" type="search"
+            placeholder="Search (Inspection ID, product, defect...)"
+            aria-label="Search inspections"><kbd>⌕</kbd></label>
+        <div class="top-actions">
+          <button class="icon-button" id="notifications" type="button" aria-label="Notifications">♧<i
+              id="notification-count">0</i></button>
+          <span class="top-divider"></span>
+          <button class="profile-button" id="profile-menu" type="button"><span class="avatar"
+              id="avatar">MG</span><span><b id="user-name">Inspector</b><small id="user-role">Quality
+                Engineer</small></span><span class="chevron">⌄</span></button>
+        </div>
+        <div class="popover" id="header-popover" hidden></div>
+      </header>
+
+      <main class="history-content">
+        <div class="page-heading">
+          <div class="page-icon">▤</div>
+          <div>
+            <h1>Inspection History</h1>
+            <p>View, search and manage past inspection results</p>
+          </div>
+        </div>
+
+        <section class="metric-grid" aria-label="Inspection history summary">
+          <article class="metric-card"><span class="metric-icon purple">▱</span>
+            <div><small>Total Inspections</small><strong id="metric-total">—</strong>
+              <p>All recorded inspections</p>
+            </div>
+          </article>
+          <article class="metric-card"><span class="metric-icon green">✓</span>
+            <div><small>Passed (Good)</small><strong id="metric-passed">—</strong>
+              <p><b id="metric-passed-rate">—</b></p>
+            </div>
+          </article>
+          <article class="metric-card"><span class="metric-icon red">×</span>
+            <div><small>Failed (Defective)</small><strong id="metric-failed">—</strong>
+              <p><b id="metric-failed-rate">—</b></p>
+            </div>
+          </article>
+          <article class="metric-card"><span class="metric-icon amber">⚠</span>
+            <div><small>Needs Review</small><strong id="metric-review">—</strong>
+              <p><b id="metric-review-rate">—</b></p>
+            </div>
+          </article>
+          <article class="metric-card"><span class="metric-icon purple">▥</span>
+            <div><small>Defect Types</small><strong id="metric-defect-types">—</strong>
+              <p>In loaded inspection records</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="filter-bar" aria-label="Filter inspection history">
+          <label class="filter-search"><span>⌕</span><input id="filter-search" type="search"
+              placeholder="Search inspection (ID, product, defect...)"></label>
+          <label class="select-filter"><small>Product Type</small><select id="product-filter">
+              <option value="">All Products</option>
+            </select></label>
+          <label class="select-filter"><small>Defect Type</small><select id="defect-filter">
+              <option value="">All Defects</option>
+            </select></label>
+          <label class="select-filter status-filter"><small>Status</small><select id="status-filter">
+              <option value="">All Status</option>
+              <option value="PASS">PASS</option>
+              <option value="FAIL">FAIL</option>
+              <option value="NEEDS_REVIEW">NEEDS REVIEW</option>
+            </select></label>
+          <div class="date-filter"><span>▢</span><input type="date" id="date-from"
+              aria-label="Start date"><span>–</span><input type="date" id="date-to" aria-label="End date"><button
+              type="button" id="clear-dates" aria-label="Clear dates">×</button></div>
+          <button class="apply-filter" id="apply-filter" type="button">▽ &nbsp;Apply Filter</button>
+        </section>
+
+        <section class="table-card">
+          <div class="selection-bar" aria-label="Inspection bulk actions">
+            <div class="selection-left">
+              <label class="select-all-control"><input type="checkbox" id="select-all-filtered"> <span>Select
+                  All</span></label>
+              <span class="selection-count" id="selection-count">0 selected</span>
+              <button class="clear-selection" id="clear-selection-btn" type="button" hidden>Clear selection</button>
+            </div>
+            <div class="selection-right">
+              <button class="delete-selected" id="bulk-delete-inspections" type="button" disabled>⌫ &nbsp;Delete
+                Selected</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="check-col"><input type="checkbox" id="select-page" aria-label="Select visible inspections">
+                  </th>
+                  <th><button class="sort-button" data-sort="id">Inspection ID <span>↕</span></button></th>
+                  <th><button class="sort-button" data-sort="created_at">Date &amp; Time <span>↕</span></button></th>
+                  <th>Product / Image</th>
+                  <th>Defect Classification</th>
+                  <th><button class="sort-button" data-sort="confidence">Confidence <span>↕</span></button></th>
+                  <th>Severity</th>
+                  <th><button class="sort-button" data-sort="verdict">Status <span>↕</span></button></th>
+                  <th>Inspector</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inspection-rows">
+                <tr>
+                  <td colspan="10" class="loading-cell">Loading inspection history…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="table-footer"><span id="showing-label">Loading records…</span>
+          <div class="pagination-controls"><label>Rows per page:<select id="page-size">
+                <option>10</option>
+                <option>25</option>
+                <option>50</option>
+              </select></label><button id="previous-page" type="button" aria-label="Previous page">‹</button>
+            <div id="page-numbers" class="page-numbers"></div><button id="next-page" type="button"
+              aria-label="Next page">›</button>
+          </div>
+        </footer>
+        <p class="page-message" id="page-message" role="status"></p>
+      </main>
+    </div>
+  </div>
+  </div>
+  <script type="module" src="script.js?v=5"></script>
+</body>
+
+</html>

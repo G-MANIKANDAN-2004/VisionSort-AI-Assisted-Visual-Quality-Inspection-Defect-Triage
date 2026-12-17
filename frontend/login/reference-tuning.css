@@ -1,0 +1,26 @@
+.brand-panel{background:linear-gradient(115deg,#111338c9 0%,#21164cb0 55%,#39206b9c 100%),url('vision-inspection-hero.png') center 47%/cover}
+.brand-panel:before{background:linear-gradient(0deg,#14123f66,#13133a18 48%,#17143d4a);mix-blend-mode:normal;opacity:1}
+.brand-panel:after{right:1%;width:7px;background:linear-gradient(transparent,#c895ff,#8a4bff,#c895ff,transparent);filter:blur(2px)}
+.inspection-visual{background:linear-gradient(0deg,#100e3b20,#100e3b16),url('vision-inspection-hero.png') center 86%/cover;border-radius:8px 75px 10px 75px}
+.inspection-visual:before{background:linear-gradient(90deg,#17134325,transparent 65%),linear-gradient(0deg,#21114728,transparent 60%)}
+.scan-frame{left:39%;top:18%;width:22%;height:72%;border-radius:12px}
+.pass-tag{left:36%;top:13%}.defect-tag{left:65%;top:21%;background:#ed2445}
+.form-side{background:radial-gradient(ellipse at 102% -2%,#d6b5ff 0 10%,transparent 10.2%),radial-gradient(ellipse at 103% 104%,#e1d3ff 0 12%,transparent 12.2%),transparent}
+.auth-card{width:min(100%,700px);min-height:0;padding-top:31px;padding-bottom:27px;border-radius:27px;box-shadow:0 22px 64px #533c9024}
+.google-button-slot{min-width:0;min-height:49px;display:flex;justify-content:center;align-items:center;overflow:hidden;border:1.5px solid #d9def1;border-radius:15px;background:#fff;color:#626b83;font-size:11px;padding:4px}
+.google-button-slot.ready{border:0;background:transparent;padding:0}
+.google-button-slot iframe{max-width:100%}.unavailable{cursor:not-allowed;color:#6d7488}
+.cube-mark{border-radius:20px 23px 18px 23px;background:linear-gradient(145deg,#fff,#efe6ff);position:relative}
+.cube-mark:before{content:'';position:absolute;inset:7px;border:2px solid #7b4ef1;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);opacity:.8}
+.input-wrap{height:55px;border-radius:17px}
+.submit-button{height:56px;border-radius:17px;background:linear-gradient(100deg,#6814e9,#4c05d6)}
+@media(max-width:760px){.brand-panel{background-position:center 44%}.inspection-visual{background-position:center 88%}.auth-card{min-height:0}}
+.brand-panel-content{width:100%;max-width:none;height:calc(100vh - 66px);min-height:760px;margin:0}
+.inspection-visual{position:absolute;inset:0;width:auto;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible;pointer-events:none;z-index:1}
+.inspection-visual:before{display:none}
+.scan-frame{left:40%;top:61%;width:20%;height:34%;border-radius:10px}
+.pass-tag{left:38%;top:58%}.defect-tag{left:69%;top:60%}
+.feature-row{position:absolute;z-index:2;left:0;right:8%;bottom:22px;margin:0}
+.brand-lockup,.brand-copy{position:relative;z-index:2}
+.field-icon svg,.visibility-toggle svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:760px){.brand-panel{padding:25px 24px 24px}.brand-panel-content{height:570px;min-height:570px;max-width:none;margin:0}.brand-copy{margin-top:25px}.inspection-visual{inset:0}.scan-frame{left:39%;top:61%;height:27%}.pass-tag{left:36%;top:58%}.defect-tag{left:67%;top:59%}.feature-row{left:0;right:0;bottom:0}.form-side{padding-top:27px}}

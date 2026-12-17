@@ -1,0 +1,11 @@
+# YOLO dataset config. Put images/labels in dataset/ using the standard YOLO layout:
+# dataset/images/{train,val,test}/*.jpg   dataset/labels/{train,val,test}/*.txt
+path: ./dataset
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: Scratch
+  1: Dent
+  2: Crack
+  3: Corrosion

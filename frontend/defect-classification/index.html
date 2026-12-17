@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#21133f">
+  <title>Defect Classification | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=4">
+  <link rel="stylesheet" href="style.css?v=2">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('visionsort_theme')==='dark'?'dark':'light';</script>
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+<body>
+<div class="dashboard-shell" id="dashboard-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="../dashboard/"><span class="brand-mark" aria-hidden="true">V</span><span>VisionSort</span></a>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a class="nav-link" href="../dashboard/"><span>⌂</span><b>Dashboard</b></a>
+      <a class="nav-link" href="../image-inspection/"><span>▧</span><b>Image Inspection</b></a>
+      <a class="nav-link" href="../inspection-results/"><span>▤</span><b>Inspection Results</b></a>
+      <a class="nav-link active" href="../defect-classification/" aria-current="page"><span>▱</span><b>Defect Classification</b></a>
+      <a class="nav-link" href="../inspection-history/"><span>◷</span><b>Inspection History</b></a>
+      <a class="nav-link" href="../product-management/"><span>▰</span><b>Dataset &amp; Categories</b></a>
+      <a class="nav-link" href="../inspection-history/"><span>▦</span><b>Inspection History</b></a>
+      <a class="nav-link" href="../settings/"><span>⚙</span><b>Settings</b></a>
+      <a class="nav-link" href="../inspection-history/"><span>ⓘ</span><b>Inspection History</b></a>
+    </nav>
+    <button class="sidebar-logout" id="logout-button" type="button"><span>⇥</span>Logout</button>
+  </aside>
+  <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+
+  <div class="dashboard-main">
+    <header class="topbar">
+      <div class="top-context"><span></span><p>AI-Assisted Visual Quality Inspection &amp; Defect Triage</p></div>
+      <div class="top-actions">
+        <button class="icon-button" id="notifications" type="button" aria-label="Notifications">♧<i id="notification-count">0</i></button>
+        <span class="top-divider"></span>
+        <button class="profile-button" id="profile-menu" type="button"><span class="avatar" id="avatar">MG</span><span><b id="user-name">Inspector</b><small id="user-role">Inspector</small></span><span class="chevron">⌄</span></button>
+      </div>
+      <div class="popover" id="header-popover" hidden></div>
+    </header>
+
+    <main class="page-content">
+      <div class="page-heading">
+        <div class="heading-icon" aria-hidden="true">▱</div>
+        <div class="heading-copy"><h1>Defect Classification</h1><p>Classify the detected defect, view AI prediction details, and take quality-control action.</p></div>
+        <div class="record-meta"><span>▣ <b>Inspection ID:</b> <strong id="inspection-id">Loading…</strong></span><span>▢ <b id="inspection-date">Loading date…</b></span></div>
+      </div>
+
+      <div class="classification-layout">
+        <section class="comparison-grid" aria-label="Inspection image comparison">
+          <article class="image-card">
+            <div class="image-viewer" id="original-viewer"><img id="original-image" alt="Original product image"><span class="viewer-label">Original Image</span><div class="empty-image" id="original-empty" hidden>No inspection image selected</div></div>
+            <div class="image-controls"><button type="button" data-fit="original">⌕ &nbsp;Zoom</button><button type="button" data-reset="original">⛶ &nbsp;Fit</button><button type="button" data-fullscreen="original" aria-label="View original image fullscreen">⛶</button></div>
+          </article>
+          <button class="compare-toggle" id="swap-images" type="button" aria-label="Swap original and annotated images">⇄</button>
+          <article class="image-card">
+            <div class="image-viewer" id="annotated-viewer"><img id="annotated-image" alt="AI annotated product image"><span class="viewer-label annotated-label">AI-Detected (Annotated)</span><div class="empty-image" id="annotated-empty" hidden>No annotated result available</div></div>
+            <div class="image-controls"><button type="button" data-fit="annotated">⌕ &nbsp;Zoom</button><button type="button" data-reset="annotated">⛶ &nbsp;Fit</button><button type="button" data-fullscreen="annotated" aria-label="View annotated image fullscreen">⛶</button></div>
+          </article>
+        </section>
+
+        <section class="classification-column">
+          <article class="classification-result" id="classification-result">
+            <header><span class="result-icon">◎</span><h2>Classification Result</h2><strong id="classification-status">Loading</strong></header>
+            <div class="result-tiles">
+              <div class="result-tile"><small><span>⚙</span> Defect Type</small><b id="defect-type">—</b></div>
+              <div class="result-tile"><small><span class="severity-icon">⚠</span> Severity</small><b id="severity-value">—</b></div>
+              <div class="result-tile confidence-tile"><small><span>▥</span> Confidence</small><b id="confidence-value">—</b></div>
+              <div class="result-tile action-tile"><small><span>⚒</span> Recommended Action</small><b id="recommended-action">—</b></div>
+            </div>
+          </article>
+
+          <article class="details-card">
+            <header><span>ⓘ</span><h2>Defect Details</h2></header>
+            <div class="details-content">
+              <dl class="classification-details">
+                <div><dt>Product Type</dt><dd id="product-type">—</dd></div>
+                <div><dt>Defect Category</dt><dd id="defect-category">—</dd></div>
+                <div><dt>Defect Location</dt><dd id="defect-location">—</dd></div>
+                <div><dt>Bounding Box (x, y, w, h)</dt><dd id="bounding-box">—</dd></div>
+                <div><dt>Affected Area</dt><dd id="affected-area">—</dd></div>
+              </dl>
+              <div class="defect-previews">
+                <div class="preview-card"><b>Defect Crop</b><canvas id="defect-crop" width="210" height="155"></canvas></div>
+                <div class="preview-card"><b>Heatmap</b><canvas id="defect-heatmap" width="210" height="155"></canvas></div>
+              </div>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <div class="lower-grid">
+        <article class="lower-card quality-card">
+          <header><span>▧</span><h2>Image Quality Assessment</h2></header>
+          <div class="quality-body">
+            <div class="quality-ring" id="quality-ring"><strong id="quality-score">—</strong><small>Quality</small></div>
+            <ul class="quality-metrics">
+              <li><b>Resolution</b><span id="quality-resolution">Not measured</span></li>
+              <li><i>✓</i><b>Brightness</b><span id="quality-brightness">Not measured</span></li>
+              <li><i>✓</i><b>Contrast</b><span>Not measured</span></li>
+              <li><i>✓</i><b>Sharpness</b><span id="quality-sharpness">Not measured</span></li>
+              <li><i>✓</i><b>Noise</b><span>Not measured</span></li>
+            </ul>
+          </div>
+        </article>
+        <article class="lower-card model-info-card">
+          <header><span>▦</span><h2>AI Model Details</h2></header>
+          <dl class="model-details">
+            <div><dt>Model Name</dt><dd id="model-name">—</dd></div>
+            <div><dt>Version</dt><dd id="model-version">—</dd></div>
+            <div><dt>Architecture</dt><dd>Not recorded</dd></div>
+            <div><dt>Trained On</dt><dd>Not recorded</dd></div>
+            <div><dt>Inference Time</dt><dd>Not recorded</dd></div>
+          </dl>
+        </article>
+        <article class="lower-card predictions-card">
+          <header><span>▱</span><h2>Defect Classification (All Predictions)</h2></header>
+          <div class="prediction-list" id="prediction-list"><div class="prediction-empty">Loading predictions…</div></div>
+        </article>
+      </div>
+
+      <footer class="action-footer">
+        <a class="back-button" href="../image-inspection/">← &nbsp;Back to Inspection</a>
+        <div class="footer-actions">
+          <button class="override-button" id="override-classification" type="button">✎ &nbsp;Override Classification</button>
+          <button class="review-button" id="mark-review" type="button">⚑ &nbsp;Mark for Review</button>
+          <button class="download-button" id="download-report" type="button">⇩ &nbsp;Download Report</button>
+          <button class="proceed-button" id="save-proceed" type="button">Save &amp; Proceed &nbsp;→</button>
+        </div>
+      </footer>
+      <form class="override-form" id="override-form" hidden>
+        <label>Final decision<select name="final_verdict"><option value="PASS">PASS</option><option value="NEEDS_REVIEW">NEEDS REVIEW</option><option value="FAIL">FAIL</option></select></label>
+        <label>Reason<input name="reason" required placeholder="Explain the classification decision"></label>
+        <button type="submit">Save Decision</button><button type="button" id="cancel-override">Cancel</button>
+      </form>
+      <p class="page-message" id="page-message" role="status"></p>
+    </main>
+  </div>
+</div>
+<script type="module" src="script.js?v=4"></script>
+</body>
+</html>
+
+
+
+

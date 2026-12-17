@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f4ff">
+  <title>Image Inspection &amp; Capture | VisionSort</title>
+  <link rel="stylesheet" href="../shared/shell.css?v=4">
+  <link rel="stylesheet" href="style.css?v=7">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('visionsort_theme') === 'dark' ? 'dark' : 'light';</script>
+  <link rel="stylesheet" href="../shared/internal-shell.css?v=6">
+</head>
+
+<body>
+  <div class="dashboard-shell" id="dashboard-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="../dashboard/"><span class="brand-eye">◉</span><span>Vision<span>Sort</span></span></a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a class="nav-link" href="../dashboard/"><span>⌂</span><b>Dashboard</b></a>
+        <a class="nav-link active" href="../image-inspection/" aria-current="page"><span>◎</span><b>Image
+            Inspection</b><i>⌄</i></a>
+        <a class="nav-link" href="../inspection-results/" id="nav-results"><span>♧</span><b>Inspection Results</b></a>
+
+        <a class="nav-link" href="../defect-classification/"><span>◇</span><b>Defect Classification</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>◷</span><b>Inspection History</b></a>
+        <a class="nav-link" href="../inspection-history/"><span>▥</span><b>Inspection History</b></a>
+        <a class="nav-link" href="../product-management/"><span>⬡</span><b>Product Management</b></a>
+        <a class="nav-link" href="../settings/"><span>⚙</span><b>Settings</b></a>
+      </nav>
+      <section class="model-card">
+        <div class="model-chip">AI</div>
+        <b>AI Inspection Model</b>
+        <p>VisionSort vision service</p>
+        <span class="active-state"><i></i> Connected</span>
+      </section>
+      <button class="collapse-button" id="collapse-menu" type="button" aria-label="Toggle sidebar">
+        <span id="collapse-glyph">«</span><span class="collapse-label">Collapse Menu</span>
+      </button>
+    </aside>
+    <button class="menu-backdrop" id="menu-backdrop" type="button" aria-label="Close navigation"></button>
+
+    <div class="dashboard-main">
+      <header class="topbar">
+        <div class="page-title">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation">☰</button>
+          <h1>Image Inspection &amp; Capture</h1>
+          <span></span>
+          <p>Upload or capture a product image, select the product, and run AI inspection.</p>
+        </div>
+        <div class="top-actions">
+          <label class="search-box">
+            <span>⌕</span>
+            <input id="search" type="search" placeholder="Search inspections, products…"
+              aria-label="Search inspections and products">
+          </label>
+          <button class="icon-button" id="notifications" type="button" aria-label="Recent activity">♧<i
+              id="notification-count">0</i></button>
+          <button class="icon-button" id="help" type="button" aria-label="Page help">?</button>
+          <span class="top-divider"></span>
+          <button class="profile-button" id="profile-menu" type="button">
+            <span class="avatar" id="avatar">V</span>
+            <span><b id="user-name">VisionSort User</b><small id="user-role">Inspector</small></span>
+            <span>⌄</span>
+          </button>
+        </div>
+        <div class="popover" id="header-popover" hidden></div>
+      </header>
+
+      <main class="content">
+        <form id="inspection-form" novalidate>
+          <section class="inspection-layout">
+            <!-- Left Card: Manual multi-angle upload and local camera capture -->
+            <article class="panel upload-panel">
+              <div class="tabs" role="tablist" aria-label="Image input mode">
+                <button type="button" class="tab-btn active" data-mode="upload" role="tab" aria-selected="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13V4m0 0-3.5 3.5M10 4l3.5 3.5" />
+                    <path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2" />
+                  </svg>
+                  <span>Upload Views</span>
+                </button>
+                <button type="button" class="tab-btn" data-mode="camera" role="tab" aria-selected="false">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path
+                      d="M3 7a2 2 0 0 1 2-2h1.6l1.1-1.5h4.6L13.4 5H15a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                    <circle cx="10" cy="10.5" r="2.7" />
+                  </svg>
+                  <span>Capture Camera</span>
+                </button>
+              </div>
+
+              <!-- Separate angle uploads -->
+              <div class="mode-pane" id="pane-upload">
+                <div class="view-guidance" id="view-guidance">Upload Front and Back separately; Side is optional. Every
+                  supplied view is inspected independently.</div>
+                <div class="view-slots" id="view-slots" aria-label="Product image views">
+                  <section class="angle-upload">
+                    <h3>Front View <span class="angle-required">Required *</span></h3><label class="view-preview-box"
+                      for="image-front"><span>Front image</span></label><input id="image-front" class="angle-file-input"
+                      type="file" accept="image/jpeg,image/png,image/webp" data-view="front"
+                      aria-label="Upload Front View image"><label class="view-upload-btn" for="image-front">Upload Front
+                      View</label>
+                  </section>
+                  <section class="angle-upload">
+                    <h3>Back View <span class="angle-required">Required *</span></h3><label class="view-preview-box"
+                      for="image-back"><span>Back image</span></label><input id="image-back" class="angle-file-input"
+                      type="file" accept="image/jpeg,image/png,image/webp" data-view="back"
+                      aria-label="Upload Back View image"><label class="view-upload-btn" for="image-back">Upload Back
+                      View</label>
+                  </section>
+                  <section class="angle-upload">
+                    <h3>Side View 1 <span class="angle-optional">Optional</span></h3><label class="view-preview-box"
+                      for="image-side"><span>Side 1 image</span></label><input id="image-side" class="angle-file-input"
+                      type="file" accept="image/jpeg,image/png,image/webp" data-view="side"
+                      aria-label="Upload Side View 1 image"><label class="view-upload-btn" for="image-side">Upload Side
+                      View 1</label>
+                  </section>
+                  <button type="button" class="add-side-view" id="add-side-view" aria-label="Add another Side View">+
+                    Add More</button>
+                </div>
+              </div>
+
+              <!-- Camera Capture Pane -->
+              <div class="mode-pane" id="pane-camera" hidden>
+                <div class="camera-stage">
+                  <video id="video" autoplay playsinline hidden></video>
+                  <div class="camera-placeholder" id="camera-placeholder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                      stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" />
+                      <circle cx="12" cy="13" r="3.5" />
+                    </svg>
+                    <p>Capture Front and Back views; Side is optional. Live Monitoring uses its automatic scanner
+                      workflow.</p>
+                  </div>
+                </div>
+                <div class="camera-actions">
+                  <button type="button" class="secondary-action" id="camera-btn">Start Camera</button>
+                  <button type="button" class="primary-action" id="snap-btn" disabled>Capture Frame</button>
+                </div>
+              </div>
+
+              <div class="file-info">
+                Supported: JPG, JPEG, PNG, WebP <span>|</span> Max size: 10 MB per view
+              </div>
+
+              <div class="examples-block">
+                <h3 class="example-title">Reference matching</h3>
+                <p>Upload an inspection image to identify its product against the registered backend references.</p>
+              </div>
+            </article>
+
+            <!-- Middle Card: Combined Multi-View Image Preview -->
+            <article class="panel preview-panel">
+              <div class="panel-title-row">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+                  <circle cx="7" cy="8" r="1.2" fill="currentColor" stroke="none" />
+                  <path d="m4.5 14 4-4 3 3 2.2-2.2 2.8 3.2" />
+                </svg>
+                <h2>Combined Image Preview</h2>
+                <span class="preview-count-pill" id="preview-count">0 views</span>
+              </div>
+
+              <div class="preview-image multi-preview-frame" id="preview-stage">
+                <div class="preview-empty" id="preview-empty">Upload images to preview each view together here</div>
+                <div class="combined-preview-grid" id="combined-preview-grid" hidden></div>
+              </div>
+
+              <div class="image-details">
+                <div class="file-meta">
+                  <div class="file-meta-name">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                      stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+                      <circle cx="7" cy="8" r="1.1" fill="currentColor" stroke="none" />
+                      <path d="m4.5 14 4-4 3 3 2-2 2.5 3" />
+                    </svg>
+                    <strong id="preview-name">No images uploaded</strong>
+                  </div>
+                  <p id="preview-specs">Each uploaded angle appears in its own section above</p>
+                </div>
+                <button type="button" class="delete-btn" id="remove-btn" aria-label="Clear all uploaded images"
+                  title="Clear all images">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 5.5h13M8 3.5h4M6.5 5.5v10a1.5 1.5 0 0 0 1.5 1.5h4a1.5 1.5 0 0 0 1.5-1.5v-10" />
+                    <path d="M8.5 9v5M11.5 9v5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="quality-strip" id="quality-strip" hidden></div>
+
+              <div class="ai-assistant-box" id="ai-assistant-box" hidden>
+                <div class="ai-assistant-head">
+                  <strong>AI Assistant · Product Identification</strong>
+                  <span class="ai-badge" id="ai-status-badge">Analyzing</span>
+                </div>
+                <dl class="ai-meta-grid">
+                  <div>
+                    <dt>Product Name</dt>
+                    <dd id="ai-product-name">—</dd>
+                  </div>
+                  <div>
+                    <dt>Category &amp; Type</dt>
+                    <dd id="ai-category-type">—</dd>
+                  </div>
+                  <div>
+                    <dt>Material</dt>
+                    <dd id="ai-material">—</dd>
+                  </div>
+                  <div>
+                    <dt>Shape &amp; Structure</dt>
+                    <dd id="ai-shape-structure">—</dd>
+                  </div>
+                  <div>
+                    <dt>Possible Usage</dt>
+                    <dd id="ai-usage">—</dd>
+                  </div>
+                  <div>
+                    <dt>Characteristics &amp; Consistency</dt>
+                    <dd id="ai-characteristics">—</dd>
+                  </div>
+                </dl>
+              </div>
+            </article>
+
+            <!-- Right Card: Inspection Setup -->
+            <article class="panel setup-panel">
+              <div class="panel-title-row">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="2.6" />
+                  <path
+                    d="M10 2.5v1.8m0 11.4v1.8M4.7 4.7l1.3 1.3m8 8 1.3 1.3M2.5 10h1.8m11.4 0h1.8M4.7 15.3l1.3-1.3m8-8 1.3-1.3" />
+                </svg>
+                <h2>Inspection Setup</h2>
+              </div>
+
+              <div class="setup-field">
+                <div id="category-detection-status" class="category-detection-status" role="status">Automatic category
+                  identification checks uploaded views. A trained classifier is required; manual profile selection
+                  remains available for workflow demos.</div>
+                <label for="category-select">Product Category <span>*</span></label>
+                <div class="select-wrap has-icon">
+                  <span class="select-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                      stroke-linejoin="round">
+                      <path
+                        d="M8 3h4v2.2l1.8 2a2 2 0 0 1 .5 1.3V16a1.5 1.5 0 0 1-1.5 1.5H7.2A1.5 1.5 0 0 1 5.7 16V8.5a2 2 0 0 1 .5-1.3L8 5.2V3Z" />
+                    </svg>
+                  </span>
+                  <select id="category-select">
+                    <option value="Plastic products">Bottle &amp; Container</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setup-field">
+                <label for="product-select">Product Type <span>*</span></label>
+                <div class="select-wrap">
+                  <select id="product-select" name="product_id">
+                    <option value="">Plastic Bottle (500 ml)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setup-field">
+                <label for="model-select">Inspection Model</label>
+                <div class="select-wrap has-icon">
+                  <span class="select-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                      stroke-linejoin="round">
+                      <rect x="5" y="5" width="10" height="10" rx="1.8" />
+                      <rect x="8" y="8" width="4" height="4" rx=".6" />
+                      <path d="M8 2.5V5m4-2.5V5M8 15v2.5M12 15v2.5M2.5 8H5m-2.5 4H5M15 8h2.5M15 12h2.5" />
+                    </svg>
+                  </span>
+                  <select id="model-select" disabled aria-label="Automatically selected category model">
+                    <option value="auto">Automatically selected by category</option>
+                  </select>
+                </div>
+                <p class="model-status" id="model-status">Model is selected automatically from the product category.</p>
+              </div>
+
+              <div class="criteria-box">
+                <div class="criteria-title">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="3.5" width="12" height="14" rx="2" />
+                    <path d="M7.5 3.5h5v2h-5zM7.5 9h5M7.5 12.2h5M7.5 15h3.5" />
+                  </svg>
+                  <h3>Inspection Criteria</h3>
+                </div>
+                <ul class="criteria-list" id="criteria-list">
+                  <li><i>✓</i><span>Surface crack / scratch</span></li>
+                  <li><i>✓</i><span>Deformation (shape)</span></li>
+                  <li><i>✓</i><span>Cap defect (missing / loose)</span></li>
+                  <li><i>✓</i><span>Contamination / foreign object</span></li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Action Buttons aligned under Preview & Setup -->
+            <div class="action-buttons">
+              <button type="button" class="btn-clear" id="clear-btn">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" />
+                  <path d="M16.5 3.5v3.6h-3.6" />
+                </svg>
+                <span>Clear</span>
+              </button>
+              <button type="button" class="btn-preprocess" id="preprocess-btn" aria-pressed="false">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 6h9m3 0h1M3.5 10h3m3 0h7M3.5 14h7m3 0h3" />
+                  <circle cx="14" cy="6" r="1.5" />
+                  <circle cx="8" cy="10" r="1.5" />
+                  <circle cx="12" cy="14" r="1.5" />
+                </svg>
+                <span>Preprocess Image</span>
+              </button>
+              <button type="submit" class="btn-run" id="run-btn">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="14" height="12" rx="2.2" />
+                  <path d="m8.5 7.5 4.2 2.5-4.2 2.5v-5Z" fill="currentColor" stroke="none" />
+                </svg>
+                <span>Run Inspection</span>
+              </button>
+            </div>
+          </section>
+
+          <p id="msg" class="message" role="status"></p>
+          <section id="batch-results" class="panel batch-results" hidden></section>
+        </form>
+
+        <!-- Bottom Card: Recent Inspections -->
+        <section class="panel recent-panel">
+          <div class="recent-header">
+            <div class="panel-title-row">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" />
+                <path d="M10 6.2V10l2.6 1.6" />
+              </svg>
+              <h2>Recent Inspections</h2>
+            </div>
+            <a class="view-history" href="../inspection-history/">View History →</a>
+          </div>
+          <div class="recent-items" id="recent-items">
+            <p class="empty-recent">Completed inspections will appear here.</p>
+          </div>
+        </section>
+
+        <footer class="dashboard-footer">
+          <span>VisionSort · Image inspection and quality verification</span>
+          <span id="last-updated">Ready</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Preview Lightbox Modal -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-card" role="dialog" aria-modal="true" aria-label="Expanded image preview">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close preview">×</button>
+      <img id="lightbox-img" src="" alt="Expanded product preview">
+    </div>
+  </div>
+
+  <script type="module" src="script.js?v=13"></script>
+</body>
+
+</html>

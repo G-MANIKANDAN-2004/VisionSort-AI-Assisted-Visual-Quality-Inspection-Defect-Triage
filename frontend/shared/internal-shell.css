@@ -1,0 +1,720 @@
+/* One visual contract for every authenticated VisionSort page. Loaded after
+   page styles so page-specific content can keep its layout while the shell stays fixed. */
+#dashboard-shell.dashboard-shell {
+  --vs-purple: #3b5bdb;
+  --vs-accent: #3b5bdb;
+  --vs-accent-dark: #2f4cc4;
+  --vs-deep: #1e293b;
+  --vs-bg: linear-gradient(180deg, #f3f5f9 0%, #eaedf4 100%);
+  --vs-surface: #ffffff;
+  --vs-surface-alt: #f2f5fb;
+  --vs-topbar: rgba(255, 255, 255, 0.96);
+  --vs-sidebar: linear-gradient(180deg, #fbfcfe 0%, #f1f4fa 100%);
+  --vs-sidebar-border: #dce2ee;
+  --vs-sidebar-ink: #1e293b;
+  --vs-sidebar-muted: #52607a;
+  --vs-border: #d5dde9;
+  --vs-ink: #0f172a;
+  --vs-muted: #475569;
+  --vs-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  grid-template-columns: 254px minmax(0, 1fr) !important;
+  min-height: 100vh;
+  background: var(--vs-bg) !important;
+  color: var(--vs-ink) !important;
+}
+html[data-theme="dark"] #dashboard-shell.dashboard-shell {
+  --vs-purple: #6382ff;
+  --vs-accent: #4c6ef5;
+  --vs-accent-dark: #3b5bdb;
+  --vs-bg: linear-gradient(180deg, #0f172a 0%, #131d33 100%);
+  --vs-surface: #182238;
+  --vs-surface-alt: #212e4a;
+  --vs-topbar: rgba(20, 29, 49, 0.95);
+  --vs-sidebar: linear-gradient(180deg, #131c31 0%, #0d1424 100%);
+  --vs-sidebar-border: #273554;
+  --vs-sidebar-ink: #e8eefc;
+  --vs-sidebar-muted: #98a8c7;
+  --vs-border: #2d3b5c;
+  --vs-ink: #eef2ff;
+  --vs-muted: #9aa7c5;
+  --vs-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
+}
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background: #0f172a !important;
+  color: #eef2ff !important;
+}
+html:not([data-theme="dark"]),
+html:not([data-theme="dark"]) body {
+  background: #eef1f7 !important;
+  color: #0f172a !important;
+}
+#dashboard-shell [hidden] { display: none !important; }
+#dashboard-shell .sidebar {
+  position: sticky !important;
+  inset: 0 auto auto 0;
+  width: 254px !important;
+  height: 100vh !important;
+  padding: 12px 10px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto;
+  background: var(--vs-sidebar) !important;
+  border: 0 !important;
+  border-right: 1px solid var(--vs-sidebar-border) !important;
+  color: var(--vs-sidebar-ink) !important;
+  z-index: 8;
+}
+#dashboard-shell .brand {
+  min-height: 66px !important;
+  height: 66px !important;
+  flex: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 0 13px !important;
+  margin: 0 !important;
+  color: var(--vs-sidebar-ink) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--vs-sidebar-border) !important;
+  border-radius: 0 !important;
+  font: 800 21px/1 Manrope, Arial, sans-serif !important;
+  letter-spacing: -.4px !important;
+  text-decoration: none !important;
+}
+#dashboard-shell .brand-mark,
+#dashboard-shell .brand-eye {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px;
+  display: grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: linear-gradient(135deg, #4361ee, #3451d1) !important;
+  color: #ffffff !important;
+  font: 800 22px/1 Manrope, Arial, sans-serif !important;
+  box-shadow: 0 4px 12px rgba(59, 91, 219, 0.25) !important;
+}
+#dashboard-shell .primary-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  flex: 1 0 auto !important;
+  margin: 18px 0 14px !important;
+  padding: 0 !important;
+}
+#dashboard-shell .nav-link {
+  position: relative !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  height: 44px !important;
+  flex: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 0 13px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--vs-sidebar-ink) !important;
+  font: 500 13px/1.25 'DM Sans', Arial, sans-serif !important;
+  text-align: left;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  transition: background .15s ease, color .15s ease;
+}
+#dashboard-shell .nav-link > span {
+  width: 22px !important;
+  flex: none !important;
+  color: var(--vs-sidebar-muted) !important;
+  text-align: center !important;
+  font: 500 19px/1 'DM Sans', Arial, sans-serif !important;
+}
+#dashboard-shell .nav-link .nav-icon,
+#dashboard-shell .sidebar-signout .nav-icon {
+  display: inline-grid !important;
+  place-items: center !important;
+}
+#dashboard-shell .primary-nav *::before,
+#dashboard-shell .primary-nav *::after,
+#dashboard-shell .menu-toggle::before,
+#dashboard-shell .menu-toggle::after { content: none !important; display: none !important; }
+#dashboard-shell .nav-link svg,
+#dashboard-shell .sidebar-signout svg,
+#dashboard-shell .icon-button svg,
+#dashboard-shell .menu-toggle svg,
+#dashboard-shell .search-box svg,
+#dashboard-shell .global-search svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#dashboard-shell .nav-link b { font-size: 13px !important; font-weight: 600 !important; }
+#dashboard-shell .nav-link:hover { background: #e8eefc !important; color: #2442c7 !important; }
+#dashboard-shell .nav-link:hover > span { color: #2442c7 !important; }
+#dashboard-shell .nav-link.active {
+  background: linear-gradient(100deg, #e5ecfd, #edf2fe) !important;
+  color: #213ec0 !important;
+  box-shadow: inset 3px 0 0 #3b5bdb !important;
+}
+#dashboard-shell .nav-link.active > span { color: #213ec0 !important; }
+html[data-theme="dark"] #dashboard-shell .nav-link:hover { background: #1f2b46 !important; color: #ffffff !important; }
+html[data-theme="dark"] #dashboard-shell .nav-link:hover > span { color: #ffffff !important; }
+html[data-theme="dark"] #dashboard-shell .nav-link.active {
+  background: linear-gradient(100deg, #273b6e, #21335f) !important;
+  color: #ffffff !important;
+  box-shadow: inset 3px 0 0 #6b8afd !important;
+}
+html[data-theme="dark"] #dashboard-shell .nav-link.active > span { color: #c9d7ff !important; }
+#dashboard-shell .sidebar-signout {
+  min-height: 46px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--vs-sidebar-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vs-sidebar-muted);
+  text-align: left;
+  font: 600 13px 'DM Sans', Arial, sans-serif;
+  cursor: pointer;
+  box-shadow: none;
+}
+#dashboard-shell .sidebar-signout span { width: 22px; font-size: 20px; text-align: center; }
+#dashboard-shell .sidebar-signout .nav-icon { width: 22px; }
+#dashboard-shell .sidebar-signout:hover { color: #b91c1c; background: #fee2e266; }
+html[data-theme="dark"] #dashboard-shell .sidebar-signout:hover { color: #fca5a5; background: #3f1d24; }
+#dashboard-shell .dashboard-main { min-width: 0; min-height: 100vh; display: flex; flex-direction: column; background: transparent !important; }
+#dashboard-shell .topbar {
+  position: sticky !important;
+  top: 0;
+  z-index: 7;
+  min-height: 70px !important;
+  height: 70px !important;
+  flex: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 15px !important;
+  padding: 0 22px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--vs-border) !important;
+  border-radius: 0 !important;
+  background: var(--vs-topbar) !important;
+  backdrop-filter: blur(10px);
+  color: var(--vs-ink) !important;
+  box-shadow: 0 2px 10px #141c440a !important;
+}
+#dashboard-shell .topbar > .page-title,
+#dashboard-shell .topbar > .top-context { margin-right: auto; }
+#dashboard-shell .menu-toggle {
+  position: static !important;
+  width: 34px !important;
+  height: 36px !important;
+  flex: none;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #21133f !important;
+  font: 22px/1 'DM Sans', Arial, sans-serif !important;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+#dashboard-shell .menu-toggle:hover { background: #f2edff !important; }
+#dashboard-shell .search-box,
+#dashboard-shell .global-search {
+  width: min(340px, 30vw) !important;
+  height: 42px !important;
+  flex: 0 1 340px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  margin: 0 auto 0 0 !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--vs-border) !important;
+  border-radius: 10px !important;
+  background: var(--vs-surface) !important;
+  color: var(--vs-ink) !important;
+  box-shadow: none !important;
+}
+#dashboard-shell .search-box > span,
+#dashboard-shell .global-search > span { color: var(--vs-muted) !important; font-size: 21px !important; line-height: 1 !important; }
+#dashboard-shell .search-box svg,
+#dashboard-shell .global-search svg { width: 18px; height: 18px; }
+#dashboard-shell .search-box input,
+#dashboard-shell .global-search input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: var(--vs-ink) !important;
+  font: 13px 'DM Sans', Arial, sans-serif !important;
+  box-shadow: none !important;
+}
+#dashboard-shell .global-search kbd { display: none; }
+#dashboard-shell .top-actions { display: flex !important; align-items: center !important; gap: 12px !important; flex: none !important; }
+#dashboard-shell .icon-button {
+  width: 36px !important;
+  height: 38px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--vs-ink) !important;
+  font: 21px/1 'DM Sans', Arial, sans-serif !important;
+  box-shadow: none !important;
+}
+#dashboard-shell .icon-button:hover { background: #6335ef18 !important; color: #7c58ff !important; transform: none !important; }
+#dashboard-shell .icon-button i { position: absolute !important; right: 0 !important; top: 0 !important; width: 15px !important; height: 15px !important; border: 1px solid var(--vs-surface) !important; border-radius: 50% !important; background: #ee293d !important; color: white !important; font: 700 9px/14px 'DM Sans', sans-serif !important; font-style: normal !important; text-align: center !important; }
+#dashboard-shell .top-divider { width: 1px !important; height: 30px !important; display: block !important; background: var(--vs-border) !important; }
+#dashboard-shell .theme-toggle {
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--vs-border) !important;
+  border-radius: 999px !important;
+  background: var(--vs-surface-alt) !important;
+  color: var(--vs-ink) !important;
+  font: 700 12px/1 'DM Sans', Arial, sans-serif !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+#dashboard-shell .theme-toggle:hover {
+  border-color: #7c58ff !important;
+  background: #6335ef1a !important;
+  color: #6f47ff !important;
+}
+#dashboard-shell .theme-toggle svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#dashboard-shell .profile-button {
+  min-height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 3px 4px 3px 8px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--vs-ink) !important;
+  text-align: left !important;
+  box-shadow: none !important;
+}
+#dashboard-shell .profile-button:hover { background: #6335ef16 !important; transform: none !important; }
+#dashboard-shell .profile-button > span:nth-child(2) { display: grid !important; gap: 2px !important; }
+#dashboard-shell .profile-button b { color: var(--vs-ink) !important; font-size: 13px !important; font-weight: 700 !important; }
+#dashboard-shell .profile-button small { color: var(--vs-muted) !important; font-size: 11px !important; }
+#dashboard-shell .profile-button > span:last-child { color: var(--vs-muted) !important; font-size: 16px !important; }
+#dashboard-shell .profile-button > span:last-child svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#dashboard-shell .avatar { width: 40px !important; height: 40px !important; flex: none !important; display: grid !important; place-items: center !important; border-radius: 50% !important; overflow: hidden !important; padding: 0 !important; background: linear-gradient(145deg,#4f6df5,#3551d1) !important; color: #fff !important; font: 700 14px 'DM Sans', Arial, sans-serif !important; border: 2px solid #dfe6f6 !important; }
+#dashboard-shell .avatar.has-photo { background: #e8eefc !important; }
+html[data-theme="dark"] #dashboard-shell .avatar { border-color: #364770 !important; }
+#dashboard-shell .avatar img { width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover !important; display: block !important; border-radius: 50% !important; }
+#dashboard-shell .popover { position: absolute !important; right: 20px !important; top: 62px !important; z-index: 12 !important; min-width: 265px !important; padding: 15px !important; border: 1px solid var(--vs-border) !important; border-radius: 12px !important; background: var(--vs-surface) !important; color: var(--vs-ink) !important; box-shadow: 0 12px 32px #090e2636 !important; }
+.popover-profile-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--vs-border); }
+.popover-profile-head > div { display: grid; gap: 2px; min-width: 0; }
+.popover-profile-head small { color: var(--vs-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popover-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(145deg,#d9caff,#7449df); color: #fff; font: 700 16px 'DM Sans', Arial, sans-serif; }
+.popover-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.popover-photo-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+#dashboard-shell .popover .popover-photo-btn,
+#dashboard-shell .popover .popover-photo-remove { padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+#dashboard-shell .popover .popover-photo-btn { flex: 1; border: 1px solid #d5ccf6; background: #f4f0ff; color: #5226d6; }
+#dashboard-shell .popover .popover-photo-btn:hover { background: #ebe4ff; }
+#dashboard-shell .popover .popover-photo-remove { border: 1px solid #f2c3c8; background: #fff; color: #c73540; }
+#dashboard-shell .popover .popover-photo-remove:hover { background: #fff5f5; }
+html[data-theme="dark"] #dashboard-shell .popover .popover-photo-btn { border-color: #463a7d; background: #262149; color: #c9b8ff; }
+html[data-theme="dark"] #dashboard-shell .popover .popover-photo-btn:hover { background: #312a5d; }
+html[data-theme="dark"] #dashboard-shell .popover .popover-photo-remove { border-color: #6f2e3a; background: #2c1720; color: #ff8e98; }
+html[data-theme="dark"] #dashboard-shell .popover p { color: var(--vs-muted); }
+html[data-theme="dark"] #dashboard-shell .popover a,
+html[data-theme="dark"] #dashboard-shell .popover #logout-button { color: #b89eff; }
+.popover-photo-status { margin: 7px 0 0; font-size: 11px; color: #17834b; }
+.popover-photo-status.error { color: #c73540; }
+#dashboard-shell .popover[hidden] { display: none !important; }
+#dashboard-shell .menu-backdrop { display: none; }
+#dashboard-shell .content,
+#dashboard-shell .page-content,
+#dashboard-shell .history-content { min-width: 0; background: transparent !important; color: var(--vs-ink); }
+#dashboard-shell .content > .main { margin: 0 auto !important; }
+#dashboard-shell .logout-link,
+#dashboard-shell .sidebar-logout,
+#dashboard-shell .model-card,
+#dashboard-shell .sidebar-promo,
+#dashboard-shell .collapse-button { display: none !important; }
+
+/* Human-friendly Light Mode contrast & softer palette across all pages */
+html:not([data-theme="dark"]) #dashboard-shell .panel,
+html:not([data-theme="dark"]) #dashboard-shell .metric-card,
+html:not([data-theme="dark"]) #dashboard-shell .monitor-card,
+html:not([data-theme="dark"]) #dashboard-shell .image-card,
+html:not([data-theme="dark"]) #dashboard-shell .lower-card,
+html:not([data-theme="dark"]) #dashboard-shell .result-tile,
+html:not([data-theme="dark"]) #dashboard-shell .category-card,
+html:not([data-theme="dark"]) #dashboard-shell .table-card,
+html:not([data-theme="dark"]) #dashboard-shell .filter-bar,
+html:not([data-theme="dark"]) #dashboard-shell .details-card,
+html:not([data-theme="dark"]) #dashboard-shell .actions-card,
+html:not([data-theme="dark"]) #dashboard-shell .summary-card,
+html:not([data-theme="dark"]) #dashboard-shell .quality-card,
+html:not([data-theme="dark"]) #dashboard-shell .predictions-card,
+html:not([data-theme="dark"]) #dashboard-shell .defect-card,
+html:not([data-theme="dark"]) #dashboard-shell .location-card {
+  background: #ffffff;
+  border-color: #d5dde9;
+  box-shadow: var(--vs-shadow);
+}
+html:not([data-theme="dark"]) #dashboard-shell .welcome-banner {
+  background: linear-gradient(115deg, #253657 0%, #304978 58%, #3c5c94 100%) !important;
+  box-shadow: 0 8px 24px rgba(30, 41, 59, 0.14) !important;
+}
+html:not([data-theme="dark"]) #dashboard-shell .welcome-kicker { color: #c7d7fe !important; }
+html:not([data-theme="dark"]) #dashboard-shell .welcome-copy h2 em { color: #9ec0ff !important; }
+html:not([data-theme="dark"]) #dashboard-shell .banner-scan { opacity: 0.42; }
+html:not([data-theme="dark"]) #dashboard-shell .button-primary,
+html:not([data-theme="dark"]) #dashboard-shell .primary-action,
+html:not([data-theme="dark"]) #dashboard-shell .pred-tab.active,
+html:not([data-theme="dark"]) #dashboard-shell .btn-run {
+  background: linear-gradient(135deg, #3b5bdb, #2f4cc4) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+html:not([data-theme="dark"]) #dashboard-shell .button-primary:hover,
+html:not([data-theme="dark"]) #dashboard-shell .primary-action:hover,
+html:not([data-theme="dark"]) #dashboard-shell .btn-run:hover {
+  background: linear-gradient(135deg, #4768ee, #3654cf) !important;
+}
+html:not([data-theme="dark"]) #dashboard-shell .page-title h1,
+html:not([data-theme="dark"]) #dashboard-shell .page-heading h1,
+html:not([data-theme="dark"]) #dashboard-shell h2,
+html:not([data-theme="dark"]) #dashboard-shell h3 { color: #0f172a; }
+html:not([data-theme="dark"]) #dashboard-shell .page-title p,
+html:not([data-theme="dark"]) #dashboard-shell .panel-heading p,
+html:not([data-theme="dark"]) #dashboard-shell .metric-card small,
+html:not([data-theme="dark"]) #dashboard-shell .metric-card p,
+html:not([data-theme="dark"]) #dashboard-shell .subhead { color: #475569; }
+html:not([data-theme="dark"]) #dashboard-shell .inspection-id,
+html:not([data-theme="dark"]) #dashboard-shell .inspection-link,
+html:not([data-theme="dark"]) #dashboard-shell .view-all,
+html:not([data-theme="dark"]) #dashboard-shell .card-heading a { color: #2b4acb; }
+html:not([data-theme="dark"]) #dashboard-shell table th { background: #eef2f9; color: #1e293b; }
+html:not([data-theme="dark"]) #dashboard-shell table td { border-bottom-color: #e2e8f2; color: #1e293b; }
+html:not([data-theme="dark"]) #dashboard-shell .profile-cover {
+  background: linear-gradient(125deg, #4f6df5 0%, #3b5bdb 55%, #2f4cc4 100%) !important;
+}
+
+/* Dark Mode across all pages, cards, tables, forms, modals, and charts */
+html[data-theme="dark"] #dashboard-shell .sidebar {
+  background: linear-gradient(180deg, #110b24 0%, #090c18 100%) !important;
+  border-right-color: #252c48 !important;
+}
+html[data-theme="dark"] #dashboard-shell .menu-toggle { color: #eef2ff !important; }
+html[data-theme="dark"] #dashboard-shell .menu-toggle:hover { background: #262f4e !important; }
+html[data-theme="dark"] #dashboard-shell .page-title h1,
+html[data-theme="dark"] #dashboard-shell .page-heading h1,
+html[data-theme="dark"] #dashboard-shell .product-toolbar h2,
+html[data-theme="dark"] #dashboard-shell .section-head h2,
+html[data-theme="dark"] #dashboard-shell .section-heading h2,
+html[data-theme="dark"] #dashboard-shell .panel-heading h2,
+html[data-theme="dark"] #dashboard-shell .panel-heading h3,
+html[data-theme="dark"] #dashboard-shell .inventory-heading h3,
+html[data-theme="dark"] #dashboard-shell .breadcrumbs b,
+html[data-theme="dark"] #dashboard-shell .profile-identity h2,
+html[data-theme="dark"] #dashboard-shell .station-stats strong,
+html[data-theme="dark"] #dashboard-shell .metric-card > strong,
+html[data-theme="dark"] #dashboard-shell .metric-card > div > b,
+html[data-theme="dark"] #dashboard-shell .activity-total strong,
+html[data-theme="dark"] #dashboard-shell .detail-item strong,
+html[data-theme="dark"] #dashboard-shell .detail-item b,
+html[data-theme="dark"] #dashboard-shell .kv-list b,
+html[data-theme="dark"] #dashboard-shell .quality-list b,
+html[data-theme="dark"] #dashboard-shell .prediction-label,
+html[data-theme="dark"] #dashboard-shell .prediction-confidence {
+  color: #f1f5ff !important;
+}
+html[data-theme="dark"] #dashboard-shell .page-title p,
+html[data-theme="dark"] #dashboard-shell .top-context p,
+html[data-theme="dark"] #dashboard-shell .page-heading p,
+html[data-theme="dark"] #dashboard-shell .panel-heading p,
+html[data-theme="dark"] #dashboard-shell .section-head p,
+html[data-theme="dark"] #dashboard-shell .section-heading p,
+html[data-theme="dark"] #dashboard-shell .subhead,
+html[data-theme="dark"] #dashboard-shell .breadcrumbs,
+html[data-theme="dark"] #dashboard-shell .breadcrumbs a,
+html[data-theme="dark"] #dashboard-shell .metric-card small,
+html[data-theme="dark"] #dashboard-shell .metric-card p,
+html[data-theme="dark"] #dashboard-shell .metric-label,
+html[data-theme="dark"] #dashboard-shell .monitor-card > small,
+html[data-theme="dark"] #dashboard-shell .station-stats small,
+html[data-theme="dark"] #dashboard-shell .station-stats span:not(.live-indicator):not(.station-mode),
+html[data-theme="dark"] #dashboard-shell .setting-row-copy small,
+html[data-theme="dark"] #dashboard-shell .profile-identity p,
+html[data-theme="dark"] #dashboard-shell .local-note,
+html[data-theme="dark"] #dashboard-shell .about-panel > p,
+html[data-theme="dark"] #dashboard-shell .donut small,
+html[data-theme="dark"] #dashboard-shell .pass-ring small,
+html[data-theme="dark"] #dashboard-shell .activity-total span,
+html[data-theme="dark"] #dashboard-shell .angle-optional,
+html[data-theme="dark"] #dashboard-shell .angle-file-name,
+html[data-theme="dark"] #dashboard-shell .inspection-upload-collage figcaption,
+html[data-theme="dark"] #dashboard-shell .station-event time {
+  color: #9aa7ca !important;
+}
+html[data-theme="dark"] #dashboard-shell .panel,
+html[data-theme="dark"] #dashboard-shell .metric-card,
+html[data-theme="dark"] #dashboard-shell .monitor-card,
+html[data-theme="dark"] #dashboard-shell .image-card,
+html[data-theme="dark"] #dashboard-shell .lower-card,
+html[data-theme="dark"] #dashboard-shell .result-tile,
+html[data-theme="dark"] #dashboard-shell .category-card,
+html[data-theme="dark"] #dashboard-shell .table-card,
+html[data-theme="dark"] #dashboard-shell .filter-bar,
+html[data-theme="dark"] #dashboard-shell .details-card,
+html[data-theme="dark"] #dashboard-shell .actions-card,
+html[data-theme="dark"] #dashboard-shell .summary-card,
+html[data-theme="dark"] #dashboard-shell .quality-card,
+html[data-theme="dark"] #dashboard-shell .predictions-card,
+html[data-theme="dark"] #dashboard-shell .defect-card,
+html[data-theme="dark"] #dashboard-shell .location-card,
+html[data-theme="dark"] #dashboard-shell .preview-card,
+html[data-theme="dark"] #dashboard-shell .recent-panel,
+html[data-theme="dark"] #dashboard-shell .setup-panel,
+html[data-theme="dark"] #dashboard-shell .upload-panel,
+html[data-theme="dark"] #dashboard-shell .preview-panel,
+html[data-theme="dark"] #dashboard-shell .multi-preview-frame,
+html[data-theme="dark"] #dashboard-shell .settings-panel,
+html[data-theme="dark"] #dashboard-shell .profile-card,
+html[data-theme="dark"] #dashboard-shell .settings-tabs,
+html[data-theme="dark"] #dashboard-shell .product-detail-panel,
+html[data-theme="dark"] #dashboard-shell .inventory-panel,
+html[data-theme="dark"] #dashboard-shell .distribution-panel,
+html[data-theme="dark"] #dashboard-shell .category-panel,
+html[data-theme="dark"] #dashboard-shell .view-result-card,
+html[data-theme="dark"] #dashboard-shell .completion-banner,
+html[data-theme="dark"] #dashboard-shell .decision-card,
+html[data-theme="dark"] #dashboard-shell .action-footer,
+html[data-theme="dark"] #dashboard-shell .action-bar,
+html[data-theme="dark"] #dashboard-shell .footer-actions,
+html[data-theme="dark"] .product-dialog,
+html[data-theme="dark"] dialog,
+html[data-theme="dark"] .lightbox-card {
+  background: var(--vs-surface) !important;
+  border-color: var(--vs-border) !important;
+  color: var(--vs-ink) !important;
+  box-shadow: var(--vs-shadow) !important;
+}
+html[data-theme="dark"] #dashboard-shell .card-heading,
+html[data-theme="dark"] #dashboard-shell .detail-item,
+html[data-theme="dark"] #dashboard-shell .detail-analysis-box,
+html[data-theme="dark"] #dashboard-shell .defect-finding-card,
+html[data-theme="dark"] #dashboard-shell .inspection-view-card,
+html[data-theme="dark"] #dashboard-shell .angle-upload,
+html[data-theme="dark"] #dashboard-shell .preview-tile,
+html[data-theme="dark"] #dashboard-shell .captured-card,
+html[data-theme="dark"] #dashboard-shell .ai-assistant-box,
+html[data-theme="dark"] #dashboard-shell .criteria-box,
+html[data-theme="dark"] #dashboard-shell .category-detection-status,
+html[data-theme="dark"] #dashboard-shell .inspection-stage-summary,
+html[data-theme="dark"] #dashboard-shell .pw-otp-box,
+html[data-theme="dark"] #dashboard-shell .field-wrap,
+html[data-theme="dark"] #dashboard-shell .view-preview-box,
+html[data-theme="dark"] #dashboard-shell .add-side-view,
+html[data-theme="dark"] #dashboard-shell .view-add,
+html[data-theme="dark"] #dashboard-shell .latest-result,
+html[data-theme="dark"] #dashboard-shell .pm-selection-bar,
+html[data-theme="dark"] #dashboard-shell .selection-bar,
+html[data-theme="dark"] #dashboard-shell .row-menu {
+  background: var(--vs-surface-alt) !important;
+  border-color: #324068 !important;
+  color: var(--vs-ink) !important;
+}
+html[data-theme="dark"] #dashboard-shell .angle-upload h3,
+html[data-theme="dark"] #dashboard-shell .setting-row-copy b,
+html[data-theme="dark"] #dashboard-shell .settings-field > span,
+html[data-theme="dark"] #dashboard-shell .card-heading b,
+html[data-theme="dark"] #dashboard-shell .captured-card span,
+html[data-theme="dark"] #dashboard-shell .process-steps li b,
+html[data-theme="dark"] #dashboard-shell .live-events h3,
+html[data-theme="dark"] #dashboard-shell .detail-sub-section h4,
+html[data-theme="dark"] #dashboard-shell .ai-assistant-head b,
+html[data-theme="dark"] #dashboard-shell .preview-tile-head b {
+  color: #eef2ff !important;
+}
+html[data-theme="dark"] #dashboard-shell table th {
+  background: #1f2a48 !important;
+  color: #dbe4ff !important;
+  border-bottom-color: #313e66 !important;
+}
+html[data-theme="dark"] #dashboard-shell table td {
+  border-bottom-color: #263254 !important;
+  color: #d7e0fb !important;
+}
+html[data-theme="dark"] #dashboard-shell tbody tr:hover,
+html[data-theme="dark"] #dashboard-shell .action-row:hover,
+html[data-theme="dark"] #dashboard-shell .local-nav-link:hover {
+  background: #232f52 !important;
+}
+html[data-theme="dark"] #dashboard-shell .local-nav-link,
+html[data-theme="dark"] #dashboard-shell .settings-tab,
+html[data-theme="dark"] #dashboard-shell .tab-btn,
+html[data-theme="dark"] #dashboard-shell .pred-tab {
+  color: #cbd5f5;
+}
+html[data-theme="dark"] #dashboard-shell .local-nav-link.active,
+html[data-theme="dark"] #dashboard-shell .settings-tab.active,
+html[data-theme="dark"] #dashboard-shell .status-chip.active {
+  background: #2a2459 !important;
+  color: #c9b8ff !important;
+}
+html[data-theme="dark"] #dashboard-shell .status-chip,
+html[data-theme="dark"] #dashboard-shell .connection-pill,
+html[data-theme="dark"] #dashboard-shell .state-pill,
+html[data-theme="dark"] #dashboard-shell .period-tag,
+html[data-theme="dark"] #dashboard-shell .category-pill,
+html[data-theme="dark"] #dashboard-shell .role-badge,
+html[data-theme="dark"] #dashboard-shell .prediction-rank {
+  background: #243052 !important;
+  border-color: #364572 !important;
+  color: #d5defa !important;
+}
+html[data-theme="dark"] #dashboard-shell input,
+html[data-theme="dark"] #dashboard-shell select,
+html[data-theme="dark"] #dashboard-shell textarea,
+html[data-theme="dark"] .product-dialog input,
+html[data-theme="dark"] .product-dialog select,
+html[data-theme="dark"] .product-dialog textarea {
+  background: #141c33 !important;
+  border-color: #34436e !important;
+  color: #eef2ff !important;
+}
+html[data-theme="dark"] #dashboard-shell .field-wrap input,
+html[data-theme="dark"] #dashboard-shell .field-wrap select {
+  background: transparent !important;
+  border: 0 !important;
+}
+html[data-theme="dark"] #dashboard-shell .button,
+html[data-theme="dark"] #dashboard-shell .button-outline,
+html[data-theme="dark"] #dashboard-shell .secondary-action,
+html[data-theme="dark"] #dashboard-shell .row-action,
+html[data-theme="dark"] #dashboard-shell .download-button,
+html[data-theme="dark"] #dashboard-shell .review-button,
+html[data-theme="dark"] #dashboard-shell .override-button,
+html[data-theme="dark"] .product-dialog .button-outline {
+  background: #202b4b !important;
+  border-color: #384876 !important;
+  color: #e6ecff !important;
+}
+html[data-theme="dark"] #dashboard-shell .button-outline:hover,
+html[data-theme="dark"] #dashboard-shell .secondary-action:hover,
+html[data-theme="dark"] #dashboard-shell .button:not(.button-primary):hover {
+  background: #2a3860 !important;
+  border-color: #5a4fcf !important;
+}
+html[data-theme="dark"] #dashboard-shell .button-primary,
+html[data-theme="dark"] #dashboard-shell .primary-action,
+html[data-theme="dark"] #dashboard-shell .pred-tab.active {
+  background: linear-gradient(105deg, #7c4dff, #5a2de0) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] #dashboard-shell .donut:before,
+html[data-theme="dark"] #dashboard-shell .pass-ring:before,
+html[data-theme="dark"] #dashboard-shell .quality-ring:before {
+  background: var(--vs-surface) !important;
+}
+html[data-theme="dark"] #dashboard-shell .trend-svg .point {
+  fill: var(--vs-surface) !important;
+}
+html[data-theme="dark"] #dashboard-shell .trend-svg .gridline {
+  stroke: #2c385a !important;
+}
+html[data-theme="dark"] #dashboard-shell .trend-svg text {
+  fill: #9aa7ca !important;
+}
+html[data-theme="dark"] #dashboard-shell .category-track,
+html[data-theme="dark"] #dashboard-shell .prediction-track,
+html[data-theme="dark"] #dashboard-shell .confidence-track {
+  background: #243050 !important;
+}
+html[data-theme="dark"] #dashboard-shell .settings-savebar {
+  background: linear-gradient(90deg, transparent, #0f162bf2 14%) !important;
+}
+html[data-theme="dark"] #dashboard-shell .setting-row,
+html[data-theme="dark"] #dashboard-shell .settings-local-nav,
+html[data-theme="dark"] #dashboard-shell .live-events,
+html[data-theme="dark"] #dashboard-shell .station-event {
+  border-color: #283456 !important;
+}
+html[data-theme="dark"] #dashboard-shell .inspection-id,
+html[data-theme="dark"] #dashboard-shell .inspection-link,
+html[data-theme="dark"] #dashboard-shell .view-all,
+html[data-theme="dark"] #dashboard-shell .card-heading a {
+  color: #a98bff !important;
+}
+html[data-theme="dark"] #dashboard-shell .simulator-notice {
+  background: #2b2214 !important;
+  border-color: #6b5020 !important;
+  color: #f8d48b !important;
+}
+html[data-theme="dark"] #dashboard-shell .process-steps li {
+  border-left-color: #2c385c;
+  color: #8f9cc0;
+}
+html[data-theme="dark"] #dashboard-shell .process-steps li > i {
+  background: #1d2744;
+  border-color: #364572;
+  color: #cbd5f5;
+}
+html[data-theme="dark"] #dashboard-shell .dashboard-footer {
+  color: #8f9cc0 !important;
+  border-top-color: #253050 !important;
+}
+@media (max-width: 900px) {
+  #dashboard-shell.dashboard-shell { grid-template-columns: 1fr !important; }
+  #dashboard-shell .sidebar { position: fixed !important; left: 0; top: 0; transform: translateX(-102%); transition: transform .2s ease; box-shadow: 10px 0 32px #17102f30; }
+  #dashboard-shell.menu-open .sidebar,
+  #dashboard-shell.sidebar-open .sidebar { transform: translateX(0); }
+  #dashboard-shell.menu-open .menu-backdrop,
+  #dashboard-shell.sidebar-open .menu-backdrop { display: block !important; position: fixed; inset: 0; z-index: 6; border: 0; background: #11142b66; }
+  #dashboard-shell .topbar { gap: 8px !important; padding: 0 12px !important; }
+  #dashboard-shell .search-box,
+  #dashboard-shell .global-search { width: auto !important; flex: 1 1 150px !important; }
+  #dashboard-shell .top-actions { gap: 5px !important; }
+  #dashboard-shell .profile-button small,
+  #dashboard-shell .profile-button .chevron { display: none !important; }
+  #dashboard-shell .theme-toggle { padding: 0 9px !important; }
+  #dashboard-shell .theme-toggle span { display: none !important; }
+}
+@media (max-width: 560px) {
+  #dashboard-shell .topbar { min-height: 62px !important; height: 62px !important; }
+  #dashboard-shell .profile-button b { display: none !important; }
+  #dashboard-shell .search-box,
+  #dashboard-shell .global-search { max-width: 160px; }
+  #dashboard-shell .page-title p { display: none; }
+}

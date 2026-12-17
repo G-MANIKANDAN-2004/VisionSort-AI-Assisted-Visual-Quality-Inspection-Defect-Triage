@@ -1,0 +1,159 @@
+import io, os, sys, pathlib, tempfile, json
+tmp = tempfile.mkdtemp()
+os.environ["DATABASE_URL"] = f"sqlite:///{tmp}/test.db"
+os.environ["STORAGE_DIR"] = tmp
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from fastapi.testclient import TestClient
+from PIL import Image
+from app.main import app
+
+
+def png():
+    buf = io.BytesIO(); Image.new("RGB", (320, 240), (90, 140, 200)).save(buf, "PNG"); return buf.getvalue()
+
+
+def _register_and_login_via_otp(c, monkeypatch, name: str, email: str, password: str):
+    from app.services import email_otp
+    sent = []
+    monkeypatch.setattr(email_otp, "SMTP_HOST", "smtp.test")
+    monkeypatch.setattr(email_otp, "SMTP_USERNAME", "user")
+    monkeypatch.setattr(email_otp, "SMTP_PASSWORD", "secret")
+    monkeypatch.setattr(email_otp, "SMTP_FROM", "noreply@example.test")
+    monkeypatch.setattr(email_otp, "send_otp_email", lambda em, rname, purpose, otp: (sent.append((em, purpose, otp)), "smtp")[1])
+
+    r = c.post("/api/auth/register", json={"name": name, "email": email, "password": password})
+    assert r.status_code == 202 and r.json()["otp_required"] is True and "dev_otp" not in r.json()
+    reg_otp = sent[-1][2]
+    vr = c.post("/api/auth/register/verify-otp", json={"email": email, "otp": reg_otp})
+    assert vr.status_code == 201 and "access_token" in vr.json()
+
+    # Duplicate email rejected
+    assert c.post("/api/auth/register", json={"name": "Dup", "email": email, "password": password}).status_code == 409
+    assert c.post("/api/auth/login", data={"username": email, "password": "wrong"}).status_code == 401
+
+    lr = c.post("/api/auth/login", data={"username": email, "password": password})
+    assert lr.status_code == 200 and lr.json()["otp_required"] is True and "access_token" not in lr.json()
+    login_otp = sent[-1][2]
+    vl = c.post("/api/auth/login/verify-otp", json={"email": email, "otp": login_otp})
+    assert vl.status_code == 200
+    # Single-use: reusing the same OTP fails
+    assert c.post("/api/auth/login/verify-otp", json={"email": email, "otp": login_otp}).status_code == 400
+    return vl.json()["access_token"], sent, vr.json()["user"]
+
+
+def test_full_flow(monkeypatch):
+    with TestClient(app) as c:
+        assert c.get("/api/health").json() == {"status": "ok"}
+        tok, _, created_user = _register_and_login_via_otp(c, monkeypatch, "Admin", "a@x.io", "VisionPass123")
+        assert created_user["role"] == "admin"
+        h = {"Authorization": f"Bearer {tok}"}
+        assert c.get("/api/products").status_code == 401
+        prods = c.get("/api/products", headers=h).json()
+        assert len(prods) >= 3
+        r = c.post("/api/inspections", headers=h, data={"product_id": prods[0]["id"]}, files={"file": ("p.png", png(), "image/png")})
+        assert r.status_code == 201, r.text
+        body = r.json()
+        assert body["verdict"] in {"PASS", "NEEDS_REVIEW", "FAIL"} and body["simulated"] is True
+        assert c.post("/api/inspections", headers=h, data={"product_id": prods[0]["id"]}, files={"file": ("p.txt", b"hi", "text/plain")}).status_code == 415
+        rv = c.post(f"/api/inspections/{body['id']}/review", headers=h, json={"decision": "OVERRIDDEN", "final_verdict": "PASS", "reason": "cosmetic"})
+        assert rv.status_code == 200 and rv.json()["reviews"][0]["final_verdict"] == "PASS"
+        assert rv.json()["verdict"] == body["verdict"]  # AI verdict untouched
+        s = c.get("/api/analytics/summary", headers=h).json()
+        assert s["total"] == 1
+
+
+def test_multi_angle_upload_stores_front_back_and_multiple_sides(monkeypatch):
+    with TestClient(app) as c:
+        token, _, _ = _register_and_login_via_otp(c, monkeypatch, "Multi Inspector", "multi@example.test", "VisionPass123")
+        headers = {"Authorization": f"Bearer {token}"}
+        product = c.get("/api/products", headers=headers).json()[0]
+        form = {"product_id": str(product["id"]), "category_hint": product["category"],
+                "image_views": json.dumps(["front", "back", "side", "side-2"])}
+        files = [
+            ("front_image", ("front.png", png(), "image/png")),
+            ("back_image", ("back.png", png(), "image/png")),
+            ("side_images", ("side.png", png(), "image/png")),
+            ("side_images", ("side-2.png", png(), "image/png")),
+        ]
+        response = c.post("/api/inspections/multi-angle", headers=headers, data=form, files=files)
+        assert response.status_code == 201, response.text
+        result = response.json()
+        assert [image["view_name"] for image in result["images"]] == ["front", "back", "side", "side-2"]
+        assert result["matching"]["reference_comparison_status"] in {"auto_created", "not_performed"}
+        assert result["matching"]["processing"]["defect_detection"] == "unavailable"
+        for image in result["images"]:
+            stored = c.get(image["image_url"])
+            assert stored.status_code == 200
+            assert stored.headers["content-type"].startswith("image/")
+
+
+def test_password_recovery_and_change_password_otp(monkeypatch):
+    with TestClient(app) as c:
+        tok, sent, _ = _register_and_login_via_otp(c, monkeypatch, "Reset User", "reset@example.test", "VisionPass123")
+        response = c.post("/api/auth/forgot-password", json={"email": "RESET@example.test"})
+        assert response.status_code == 202 and response.json()["otp_required"] is True
+        reset_otp = sent[-1][2]
+        assert c.post("/api/auth/reset-password", json={"email": "reset@example.test", "otp": "000000", "new_password": "NewVision456"}).status_code == 400
+        reset = c.post("/api/auth/reset-password", json={"email": "reset@example.test", "otp": reset_otp, "new_password": "NewVision456"})
+        assert reset.status_code == 200
+        assert c.post("/api/auth/login", data={"username": "reset@example.test", "password": "VisionPass123"}).status_code == 401
+        assert c.post("/api/auth/login", data={"username": "reset@example.test", "password": "NewVision456"}).status_code == 200
+        assert c.post("/api/auth/reset-password", json={"email": "reset@example.test", "otp": reset_otp, "new_password": "OtherVision789"}).status_code == 400
+
+        # Authenticated password update via OTP
+        ch_req = c.post("/api/auth/change-password/request-otp", headers={"Authorization": f"Bearer {tok}"})
+        assert ch_req.status_code == 202 and ch_req.json()["otp_required"] is True
+        ch_otp = sent[-1][2]
+        ch_ok = c.post("/api/auth/change-password/verify-otp", headers={"Authorization": f"Bearer {tok}"}, json={"otp": ch_otp, "new_password": "ChangedVision789"})
+        assert ch_ok.status_code == 200
+        assert c.post("/api/auth/login", data={"username": "reset@example.test", "password": "ChangedVision789"}).status_code == 200
+
+
+def test_google_sign_in_verifies_identity_and_returns_vision_sort_jwt(monkeypatch):
+    import httpx
+    from app.routers import auth as auth_router
+    monkeypatch.setattr(auth_router, "GOOGLE_CLIENT_ID", "test-web-client.apps.googleusercontent.com")
+
+    async def verified_google_identity(self, url, params=None, **kwargs):
+        return httpx.Response(200, json={
+            "aud": "test-web-client.apps.googleusercontent.com",
+            "iss": "https://accounts.google.com",
+            "email_verified": "true",
+            "email": "google-user@example.test",
+            "sub": "google-subject-123",
+            "name": "Google User",
+        }, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", verified_google_identity)
+    with TestClient(app) as c:
+        config = c.get("/api/auth/google/config").json()
+        assert config == {"enabled": True, "client_id": "test-web-client.apps.googleusercontent.com"}
+        response = c.post("/api/auth/google", json={"credential": "mock-google-id-token-value"})
+        assert response.status_code == 200
+        profile = c.get("/api/auth/me", headers={"Authorization": f"Bearer {response.json()['access_token']}"})
+        assert profile.status_code == 200
+        assert profile.json()["email"] == "google-user@example.test"
+
+
+def test_profile_photo_upload_replace_and_delete(monkeypatch):
+    with TestClient(app) as c:
+        tok, _, _ = _register_and_login_via_otp(c, monkeypatch, "Photo User", "photo@example.test", "VisionPass123")
+        headers = {"Authorization": f"Bearer {tok}"}
+
+        up1 = c.post("/api/auth/profile/photo", headers=headers, files={"file": ("a1.png", png(), "image/png")})
+        assert up1.status_code == 200, up1.text
+        url1 = up1.json()["avatar_url"]
+        assert url1.startswith("/files/avatars/")
+        assert c.get(url1).status_code == 200
+
+        me = c.get("/api/auth/me", headers=headers)
+        assert me.status_code == 200 and me.json()["avatar_url"] == url1
+
+        up2 = c.post("/api/auth/profile/photo", headers=headers, files={"file": ("a2.png", png(), "image/png")})
+        assert up2.status_code == 200
+        url2 = up2.json()["avatar_url"]
+        assert url2.startswith("/files/avatars/") and url2 != url1
+        assert c.get(url2).status_code == 200
+
+        deleted = c.delete("/api/auth/profile/photo", headers=headers)
+        assert deleted.status_code == 200 and deleted.json()["avatar_url"] == ""

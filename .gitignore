@@ -1,6 +1,8 @@
 __pycache__/
 *.db
 .env
+credentials/
+*gmail-oauth-client*.json
 storage/uploads/*
 storage/annotated/*
 models/*.pt

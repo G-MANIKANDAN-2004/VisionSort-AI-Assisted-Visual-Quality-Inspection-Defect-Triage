@@ -32,6 +32,7 @@ from ..config import (
     OTP_EXPIRY_MINUTES,
     OTP_MAX_ATTEMPTS,
     OTP_RESEND_COOLDOWN_SECONDS,
+    ROOT_DIR,
     SECRET_KEY,
     SMTP_FROM,
     SMTP_HOST,
@@ -49,6 +50,18 @@ _BOOT_GMAIL = (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIREC
 _PENDING_OAUTH_STATES: dict[str, dict] = {}
 
 
+def _read_local_oauth_client_json() -> tuple[str, str]:
+    json_path = ROOT_DIR / "credentials" / "gmail-oauth-client.json"
+    if not json_path.is_file():
+        return "", ""
+    try:
+        raw = json.loads(json_path.read_text(encoding="utf-8"))
+        section = raw.get("web") or raw.get("installed") or {}
+        return str(section.get("client_id") or "").strip(), str(section.get("client_secret") or "").strip()
+    except (OSError, ValueError, TypeError):
+        return "", ""
+
+
 def get_gmail_settings() -> dict:
     """Resolve Gmail API OAuth settings dynamically from .env (preserving explicit monkeypatches)."""
     if (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, GMAIL_REFRESH_TOKEN) != _BOOT_GMAIL:
@@ -62,6 +75,10 @@ def get_gmail_settings() -> dict:
         sender = str(file_vals.get("GMAIL_SENDER") or GMAIL_SENDER or "").strip()
         client_id = str(file_vals.get("GMAIL_CLIENT_ID") or GMAIL_CLIENT_ID or "").strip()
         client_secret = str(file_vals.get("GMAIL_CLIENT_SECRET") or GMAIL_CLIENT_SECRET or "").strip()
+        if not client_id or not client_secret:
+            json_id, json_secret = _read_local_oauth_client_json()
+            client_id = client_id or json_id
+            client_secret = client_secret or json_secret
         redirect_uri = (
             str(file_vals.get("GMAIL_REDIRECT_URI") or GMAIL_REDIRECT_URI or "").strip()
             or "http://localhost:8001/oauth/google/callback"
@@ -174,6 +191,8 @@ def exchange_gmail_authorization_code(code: str, state: str, redirect_uri: str |
     if ENV_PATH.parent.is_dir():
         if not ENV_PATH.exists():
             ENV_PATH.touch()
+        set_key(str(ENV_PATH), "GMAIL_CLIENT_ID", cfg["client_id"])
+        set_key(str(ENV_PATH), "GMAIL_CLIENT_SECRET", cfg["client_secret"])
         set_key(str(ENV_PATH), "GMAIL_REFRESH_TOKEN", refresh_token)
         saved_to_env = True
 

@@ -6,8 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from ..auth import hash_password, verify_password, create_token, current_user
@@ -28,9 +29,19 @@ from ..schemas import (
     TokenOut,
     UserOut,
 )
-from ..services.email_otp import get_smtp_settings, issue_otp, smtp_configured, verify_otp_code
+from ..services.email_otp import (
+    active_delivery_method,
+    active_sender_email,
+    create_gmail_authorization_url,
+    email_delivery_configured,
+    exchange_gmail_authorization_code,
+    gmail_configured,
+    issue_otp,
+    verify_otp_code,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+oauth_router = APIRouter(tags=["gmail-oauth"])
 
 
 def _otp_response(purpose: str, email: str, message: str) -> dict:
@@ -39,7 +50,7 @@ def _otp_response(purpose: str, email: str, message: str) -> dict:
         "purpose": purpose,
         "email": email,
         "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
-        "delivery": "smtp",
+        "delivery": active_delivery_method() or "gmail_api",
         "message": message,
     }
 
@@ -152,10 +163,10 @@ def resend_otp(body: OtpResendIn, db: Session = Depends(get_db)):
         return _otp_response("LOGIN", user.email, f"A new sign-in OTP has been sent to {user.email}.")
 
     if purpose == "PASSWORD_RESET":
-        if not smtp_configured():
+        if not email_delivery_configured():
             raise HTTPException(
                 503,
-                "Email service is not configured. Add SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, and SMTP_FROM in .env.",
+                "Email service is not configured. Configure Gmail API credentials in .env.",
             )
         if user:
             issue_otp(db, user.email, "PASSWORD_RESET", recipient_name=user.name, enforce_cooldown=True)
@@ -170,12 +181,55 @@ def resend_otp(body: OtpResendIn, db: Session = Depends(get_db)):
 
 @router.get("/otp/config")
 def otp_config():
-    cfg = get_smtp_settings()
-    configured = all((cfg["host"], cfg["username"], cfg["password"], cfg["sender"]))
+    configured = email_delivery_configured()
     return {
         "smtp_configured": configured,
-        "sender_email": cfg["sender"] if configured else None,
+        "gmail_configured": gmail_configured(),
+        "delivery": active_delivery_method(),
+        "sender_email": active_sender_email() if configured else None,
     }
+
+
+def _require_localhost(request: Request):
+    host = (request.client.host if request.client else "") or ""
+    req_host = (request.url.hostname or "").lower()
+    if host not in {"127.0.0.1", "::1", "localhost"} and req_host not in {"127.0.0.1", "localhost"}:
+        raise HTTPException(403, "Gmail OAuth setup can only be run from localhost.")
+
+
+@oauth_router.get("/oauth/google/authorize")
+def authorize_gmail_oauth(request: Request):
+    _require_localhost(request)
+    callback = f"{str(request.base_url).rstrip('/')}/oauth/google/callback"
+    return RedirectResponse(create_gmail_authorization_url(redirect_uri=callback))
+
+
+@oauth_router.get("/oauth/google/callback", response_class=HTMLResponse)
+def gmail_oauth_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    _require_localhost(request)
+    if error:
+        return HTMLResponse(
+            f"<h2>Google Authorization Cancelled</h2><p>Google returned: {error}</p>",
+            status_code=400,
+        )
+    if not code or not state:
+        raise HTTPException(400, "Missing code or state parameter from Google OAuth callback.")
+    callback = f"{str(request.base_url).rstrip('/')}/oauth/google/callback"
+    result = exchange_gmail_authorization_code(code=code, state=state, redirect_uri=callback)
+    env_note = "Saved <code>GMAIL_REFRESH_TOKEN</code> to your local <code>.env</code> file." if result["saved_to_env"] else "Refresh token received."
+    return HTMLResponse(
+        "<!doctype html><html><body style='font-family:sans-serif;max-width:560px;margin:48px auto;line-height:1.6'>"
+        "<h2>VisionSort Gmail API Authorized</h2>"
+        f"<p>{env_note}</p>"
+        "<p>Restart your local backend if needed, then test OTP registration and login locally.</p>"
+        "<p><a href='/login/'>Return to VisionSort Login</a></p>"
+        "</body></html>"
+    )
 
 
 @router.get("/google/config")
@@ -215,10 +269,10 @@ async def google_login(body: GoogleCredentialIn, db: Session = Depends(get_db)):
 
 @router.post("/forgot-password", status_code=202)
 def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
-    if not smtp_configured():
+    if not email_delivery_configured():
         raise HTTPException(
             503,
-            "Email service is not configured. Add SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, and SMTP_FROM in .env.",
+            "Email service is not configured. Configure Gmail API credentials in .env.",
         )
     email = body.email.strip().lower()
     user = db.query(User).filter(User.email == email, User.active.is_(True)).first()

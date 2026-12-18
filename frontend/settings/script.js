@@ -131,7 +131,7 @@ function render() {
                 </div>
                 <p class="pw-otp-msg" id="pw-otp-msg" role="status"></p>
               </div>
-              <div class="setting-row"><span class="setting-row-icon">${icons.shield}</span><span class="setting-row-copy"><b>Email OTP Verification</b><small>${otpConfig.smtp_configured ? `Sending via ${safe(otpConfig.sender_email || 'configured SMTP')}` : 'Configure SMTP_HOST, SMTP_USERNAME &amp; SMTP_PASSWORD in .env.'}</small></span><span class="status-chip ${otpConfig.smtp_configured ? 'active' : ''}">${otpConfig.smtp_configured ? 'SMTP Ready' : 'SMTP Required'}</span></div>
+              <div class="setting-row"><span class="setting-row-icon">${icons.shield}</span><span class="setting-row-copy"><b>Email OTP Verification</b><small>${otpConfig.smtp_configured ? `Sending via ${safe(otpConfig.sender_email || 'configured email')} (${otpConfig.delivery === 'gmail_api' ? 'Gmail API' : 'SMTP'})` : 'Configure Gmail API credentials in .env.'}</small></span><span class="status-chip ${otpConfig.smtp_configured ? 'active' : ''}">${otpConfig.gmail_configured ? 'Gmail API Ready' : otpConfig.smtp_configured ? 'SMTP Ready' : 'Email Required'}</span></div>
               <button class="setting-row action-row signout-row" id="signout-device" type="button"><span class="setting-row-icon">${icons.devices}</span><span class="setting-row-copy"><b>Current Session</b><small>Sign out of this device</small></span><b class="row-chevron">›</b></button>
             </section>
             <section class="settings-panel panel" id="notification-settings">

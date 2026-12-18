@@ -1,21 +1,34 @@
-"""Cryptographic email OTP generation, hashing, SMTP delivery, and verification."""
+"""Cryptographic email OTP generation, hashing, Gmail API / SMTP delivery, and verification."""
+import base64
 import hashlib
 import hmac
 import json
 import logging
 import secrets
 import smtplib
+import time
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 logger = logging.getLogger("visionsort.otp")
 
-from dotenv import dotenv_values
+from dotenv import dotenv_values, set_key
 from fastapi import HTTPException
+from google.auth.exceptions import RefreshError
+from google.auth.transport.requests import Request as GoogleAuthRequest
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from sqlalchemy.orm import Session
 
 from ..config import (
     ENV_PATH,
+    GMAIL_CLIENT_ID,
+    GMAIL_CLIENT_SECRET,
+    GMAIL_REDIRECT_URI,
+    GMAIL_REFRESH_TOKEN,
+    GMAIL_SENDER,
     OTP_EXPIRY_MINUTES,
     OTP_MAX_ATTEMPTS,
     OTP_RESEND_COOLDOWN_SECONDS,
@@ -30,7 +43,145 @@ from ..config import (
 from ..models import EmailOTP
 
 VALID_PURPOSES = {"REGISTER", "LOGIN", "PASSWORD_RESET", "PASSWORD_CHANGE"}
+GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
 _BOOT_SMTP = (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM, SMTP_USE_SSL)
+_BOOT_GMAIL = (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, GMAIL_REFRESH_TOKEN)
+_PENDING_OAUTH_STATES: dict[str, dict] = {}
+
+
+def get_gmail_settings() -> dict:
+    """Resolve Gmail API OAuth settings dynamically from .env (preserving explicit monkeypatches)."""
+    if (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, GMAIL_REFRESH_TOKEN) != _BOOT_GMAIL:
+        sender = (GMAIL_SENDER or "").strip()
+        client_id = (GMAIL_CLIENT_ID or "").strip()
+        client_secret = (GMAIL_CLIENT_SECRET or "").strip()
+        redirect_uri = (GMAIL_REDIRECT_URI or "").strip() or "http://localhost:8001/oauth/google/callback"
+        refresh_token = (GMAIL_REFRESH_TOKEN or "").strip()
+    else:
+        file_vals = dotenv_values(ENV_PATH) if ENV_PATH.is_file() else {}
+        sender = str(file_vals.get("GMAIL_SENDER") or GMAIL_SENDER or "").strip()
+        client_id = str(file_vals.get("GMAIL_CLIENT_ID") or GMAIL_CLIENT_ID or "").strip()
+        client_secret = str(file_vals.get("GMAIL_CLIENT_SECRET") or GMAIL_CLIENT_SECRET or "").strip()
+        redirect_uri = (
+            str(file_vals.get("GMAIL_REDIRECT_URI") or GMAIL_REDIRECT_URI or "").strip()
+            or "http://localhost:8001/oauth/google/callback"
+        )
+        refresh_token = str(file_vals.get("GMAIL_REFRESH_TOKEN") or GMAIL_REFRESH_TOKEN or "").strip()
+    return {
+        "sender": sender,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+        "refresh_token": refresh_token,
+    }
+
+
+def gmail_configured() -> bool:
+    cfg = get_gmail_settings()
+    return all((cfg["sender"], cfg["client_id"], cfg["client_secret"], cfg["refresh_token"]))
+
+
+def get_gmail_credentials() -> Credentials:
+    """Build OAuth credentials from the stored refresh token and ensure a valid access token."""
+    cfg = get_gmail_settings()
+    if not all((cfg["sender"], cfg["client_id"], cfg["client_secret"], cfg["refresh_token"])):
+        raise HTTPException(
+            503,
+            "Gmail API is not configured. Set GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN.",
+        )
+    creds = Credentials(
+        token=None,
+        refresh_token=cfg["refresh_token"],
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=cfg["client_id"],
+        client_secret=cfg["client_secret"],
+        scopes=GMAIL_SCOPES,
+    )
+    if not creds.valid:
+        creds.refresh(GoogleAuthRequest())
+    return creds
+
+
+def get_gmail_service():
+    """Create an authenticated Gmail API v1 client over HTTPS."""
+    return build("gmail", "v1", credentials=get_gmail_credentials(), cache_discovery=False)
+
+
+def _gmail_client_config(cfg: dict) -> dict:
+    return {
+        "web": {
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }
+    }
+
+
+def create_gmail_authorization_url(redirect_uri: str | None = None) -> str:
+    """Generate a Google OAuth consent URL requesting offline access for gmail.send."""
+    cfg = get_gmail_settings()
+    if not cfg["client_id"] or not cfg["client_secret"]:
+        raise HTTPException(
+            503,
+            "Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET to .env before authorizing Gmail API.",
+        )
+    callback = (redirect_uri or cfg["redirect_uri"]).strip()
+    now = time.time()
+    for stale_key in [k for k, v in _PENDING_OAUTH_STATES.items() if now - v["created_at"] > 600]:
+        _PENDING_OAUTH_STATES.pop(stale_key, None)
+
+    state = secrets.token_urlsafe(24)
+    flow = Flow.from_client_config(_gmail_client_config(cfg), scopes=GMAIL_SCOPES, redirect_uri=callback)
+    auth_url, _ = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+        state=state,
+    )
+    _PENDING_OAUTH_STATES[state] = {
+        "created_at": now,
+        "redirect_uri": callback,
+        "code_verifier": getattr(flow, "code_verifier", None),
+    }
+    return auth_url
+
+
+def exchange_gmail_authorization_code(code: str, state: str, redirect_uri: str | None = None) -> dict:
+    """Exchange the OAuth callback code for a refresh token and save it into local .env."""
+    pending = _PENDING_OAUTH_STATES.pop(state or "", None)
+    if not pending or (time.time() - pending["created_at"] > 600):
+        raise HTTPException(400, "Invalid or expired OAuth state. Start authorization again at /oauth/google/authorize.")
+
+    cfg = get_gmail_settings()
+    if not cfg["client_id"] or not cfg["client_secret"]:
+        raise HTTPException(503, "GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET must be set.")
+
+    callback = (redirect_uri or pending["redirect_uri"] or cfg["redirect_uri"]).strip()
+    flow = Flow.from_client_config(_gmail_client_config(cfg), scopes=GMAIL_SCOPES, redirect_uri=callback)
+    if pending.get("code_verifier"):
+        flow.code_verifier = pending["code_verifier"]
+    flow.fetch_token(code=code)
+
+    refresh_token = (flow.credentials.refresh_token or "").strip()
+    if not refresh_token:
+        raise HTTPException(
+            400,
+            "Google did not return a refresh token. Revoke existing app access in Google Account permissions and authorize again with prompt=consent.",
+        )
+
+    saved_to_env = False
+    if ENV_PATH.parent.is_dir():
+        if not ENV_PATH.exists():
+            ENV_PATH.touch()
+        set_key(str(ENV_PATH), "GMAIL_REFRESH_TOKEN", refresh_token)
+        saved_to_env = True
+
+    return {
+        "authorized": True,
+        "sender": cfg["sender"] or None,
+        "saved_to_env": saved_to_env,
+    }
 
 
 def get_smtp_settings() -> dict:
@@ -60,6 +211,26 @@ def get_smtp_settings() -> dict:
 def smtp_configured() -> bool:
     cfg = get_smtp_settings()
     return all((cfg["host"], cfg["username"], cfg["password"], cfg["sender"]))
+
+
+def email_delivery_configured() -> bool:
+    return gmail_configured() or smtp_configured()
+
+
+def active_delivery_method() -> str | None:
+    if gmail_configured():
+        return "gmail_api"
+    if smtp_configured():
+        return "smtp"
+    return None
+
+
+def active_sender_email() -> str | None:
+    if gmail_configured():
+        return get_gmail_settings()["sender"] or None
+    if smtp_configured():
+        return get_smtp_settings()["sender"] or None
+    return None
 
 
 def _resolved_smtp_password() -> str:
@@ -100,12 +271,30 @@ def _email_subject_and_body(recipient_name: str, purpose: str, otp: str) -> tupl
     return subject, body
 
 
+def send_via_gmail_api(email: str, recipient_name: str, purpose: str, otp: str) -> str:
+    cfg = get_gmail_settings()
+    subject, body = _email_subject_and_body(recipient_name, purpose, otp)
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = cfg["sender"]
+    message["To"] = email
+    message.set_content(body)
+
+    raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+    service = get_gmail_service()
+    service.users().messages().send(userId="me", body={"raw": raw_message}).execute()
+    return "gmail_api"
+
+
 def send_otp_email(email: str, recipient_name: str, purpose: str, otp: str) -> str:
+    if gmail_configured():
+        return send_via_gmail_api(email, recipient_name, purpose, otp)
+
     cfg = get_smtp_settings()
     if not all((cfg["host"], cfg["username"], cfg["password"], cfg["sender"])):
         raise HTTPException(
             503,
-            "Email service is not configured. Add SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, and SMTP_FROM in .env.",
+            "Email service is not configured. Add GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN in .env.",
         )
 
     subject, body = _email_subject_and_body(recipient_name, purpose, otp)
@@ -184,16 +373,26 @@ def issue_otp(
         db.delete(row)
         db.commit()
         raise
+    except RefreshError as exc:
+        logger.warning("Gmail OAuth refresh failed for %s: %s", clean_email, exc)
+        db.delete(row)
+        db.commit()
+        raise HTTPException(503, "Gmail API authorization expired or invalid. Re-authorize Gmail OAuth and update GMAIL_REFRESH_TOKEN.")
+    except HttpError as exc:
+        logger.warning("Gmail API request failed for %s: %s", clean_email, exc)
+        db.delete(row)
+        db.commit()
+        raise HTTPException(503, "Gmail API could not deliver the verification email. Check Gmail API settings and try again.")
     except smtplib.SMTPAuthenticationError as exc:
         logger.warning("SMTP auth failed for %s: %s", clean_email, exc)
         db.delete(row)
         db.commit()
         raise HTTPException(503, "SMTP login failed. Verify SMTP_USERNAME and your App Password in .env.")
     except Exception as exc:
-        logger.warning("SMTP send failed for %s: %s", clean_email, exc)
+        logger.warning("Email OTP send failed for %s: %s", clean_email, exc)
         db.delete(row)
         db.commit()
-        raise HTTPException(503, "Unable to send verification email. Please check backend SMTP settings and try again.")
+        raise HTTPException(503, "Unable to send verification email. Please check backend email configuration and try again.")
 
     return row, raw_otp, delivery
 

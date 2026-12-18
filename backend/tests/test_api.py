@@ -165,3 +165,63 @@ def test_cors_allows_vercel_frontend():
         assert resp.status_code == 200
         assert resp.headers.get("access-control-allow-origin") == "https://visionsort-demo.vercel.app"
         assert resp.headers.get("access-control-allow-credentials") == "true"
+
+
+def test_gmail_api_otp_delivery_and_config(monkeypatch):
+    import base64
+    from app.services import email_otp
+
+    captured = []
+
+    class FakeMessages:
+        def send(self, userId, body):
+            captured.append((userId, body))
+            return self
+
+        def execute(self):
+            return {"id": "msg-123"}
+
+    class FakeUsers:
+        def messages(self):
+            return FakeMessages()
+
+    class FakeGmailService:
+        def users(self):
+            return FakeUsers()
+
+    monkeypatch.setattr(email_otp, "GMAIL_SENDER", "sender@gmail.com")
+    monkeypatch.setattr(email_otp, "GMAIL_CLIENT_ID", "client-id.apps.googleusercontent.com")
+    monkeypatch.setattr(email_otp, "GMAIL_CLIENT_SECRET", "client-secret")
+    monkeypatch.setattr(email_otp, "GMAIL_REFRESH_TOKEN", "refresh-token")
+    monkeypatch.setattr(email_otp, "get_gmail_service", lambda: FakeGmailService())
+
+    with TestClient(app) as c:
+        cfg = c.get("/api/auth/otp/config")
+        assert cfg.status_code == 200
+        assert cfg.json() == {
+            "smtp_configured": True,
+            "gmail_configured": True,
+            "delivery": "gmail_api",
+            "sender_email": "sender@gmail.com",
+        }
+        reg = c.post("/api/auth/register", json={
+            "name": "Gmail Tester",
+            "email": "gmail-tester@example.test",
+            "password": "VisionPass123",
+        })
+        assert reg.status_code == 202
+        assert reg.json()["delivery"] == "gmail_api"
+        assert len(captured) == 1
+        user_id, payload = captured[0]
+        assert user_id == "me"
+        mime_text = base64.urlsafe_b64decode(payload["raw"]).decode("utf-8")
+        assert "To: gmail-tester@example.test" in mime_text
+        assert "From: sender@gmail.com" in mime_text
+        import re
+        match = re.search(r"\b(\d{6})\b", mime_text)
+        assert match is not None
+        ver = c.post("/api/auth/register/verify-otp", json={
+            "email": "gmail-tester@example.test",
+            "otp": match.group(1),
+        })
+        assert ver.status_code == 201 and "access_token" in ver.json()

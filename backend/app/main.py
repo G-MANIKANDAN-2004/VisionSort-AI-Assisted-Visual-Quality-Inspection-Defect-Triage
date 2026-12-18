@@ -103,7 +103,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for r in (auth.router, users.router, products.router, uploads.router, inspections.router, stations.router, stations.monitoring_router, analytics.router):
+for r in (auth.router, auth.oauth_router, users.router, products.router, uploads.router, inspections.router, stations.router, stations.monitoring_router, analytics.router):
     app.include_router(r)
 app.mount("/files", StaticFiles(directory=STORAGE_DIR), name="files")
 

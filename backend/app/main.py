@@ -90,11 +90,19 @@ cors_origins = [
     "http://127.0.0.1:5173", "http://localhost:5173",
     "http://127.0.0.1:8001", "http://localhost:8001",
     "http://127.0.0.1:8000", "http://localhost:8000",
+    "https://visionsort-ai-assisted-visual-quality.onrender.com",
 ]
 for origin in (o.strip().rstrip("/") for o in FRONTEND_BASE_URL.split(",") if o.strip()):
     if origin not in cors_origins:
         cors_origins.append(origin)
-app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.vercel\.app",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 for r in (auth.router, users.router, products.router, uploads.router, inspections.router, stations.router, stations.monitoring_router, analytics.router):
     app.include_router(r)
 app.mount("/files", StaticFiles(directory=STORAGE_DIR), name="files")

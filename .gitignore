@@ -7,3 +7,5 @@ models/*.pt
 training/runs/
 dataset/
 .venv/
+
+**/.pytest_cache/

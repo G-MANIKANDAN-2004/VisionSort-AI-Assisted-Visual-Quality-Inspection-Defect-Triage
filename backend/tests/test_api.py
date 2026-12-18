@@ -157,3 +157,11 @@ def test_profile_photo_upload_replace_and_delete(monkeypatch):
 
         deleted = c.delete("/api/auth/profile/photo", headers=headers)
         assert deleted.status_code == 200 and deleted.json()["avatar_url"] == ""
+
+
+def test_cors_allows_vercel_frontend():
+    with TestClient(app) as c:
+        resp = c.get("/api/health", headers={"Origin": "https://visionsort-demo.vercel.app"})
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == "https://visionsort-demo.vercel.app"
+        assert resp.headers.get("access-control-allow-credentials") == "true"

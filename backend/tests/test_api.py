@@ -203,6 +203,7 @@ def test_gmail_api_otp_delivery_and_config(monkeypatch):
             "gmail_configured": True,
             "delivery": "gmail_api",
             "sender_email": "sender@gmail.com",
+            "missing_gmail_vars": [],
         }
         reg = c.post("/api/auth/register", json={
             "name": "Gmail Tester",
@@ -225,3 +226,26 @@ def test_gmail_api_otp_delivery_and_config(monkeypatch):
             "otp": match.group(1),
         })
         assert ver.status_code == 201 and "access_token" in ver.json()
+
+
+def test_gmail_refresh_error_reports_clear_503_and_cleans_otp(monkeypatch):
+    from google.auth.exceptions import RefreshError
+    from app.services import email_otp
+
+    monkeypatch.setattr(email_otp, "GMAIL_SENDER", "sender@gmail.com")
+    monkeypatch.setattr(email_otp, "GMAIL_CLIENT_ID", "client-id.apps.googleusercontent.com")
+    monkeypatch.setattr(email_otp, "GMAIL_CLIENT_SECRET", "client-secret")
+    monkeypatch.setattr(email_otp, "GMAIL_REFRESH_TOKEN", "bad-refresh-token")
+
+    def raise_invalid_grant(*_args, **_kwargs):
+        raise RefreshError("invalid_grant: Token has been expired or revoked.")
+
+    monkeypatch.setattr(email_otp, "get_gmail_service", raise_invalid_grant)
+    with TestClient(app) as c:
+        resp = c.post("/api/auth/register", json={
+            "name": "Refresh Fail User",
+            "email": "fail-refresh@example.test",
+            "password": "VisionPass123",
+        })
+        assert resp.status_code == 503
+        assert "invalid_grant" in resp.json()["detail"]

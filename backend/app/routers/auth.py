@@ -36,7 +36,9 @@ from ..services.email_otp import (
     email_delivery_configured,
     exchange_gmail_authorization_code,
     gmail_configured,
+    gmail_unconfigured_message,
     issue_otp,
+    missing_gmail_vars,
     verify_otp_code,
 )
 
@@ -164,10 +166,7 @@ def resend_otp(body: OtpResendIn, db: Session = Depends(get_db)):
 
     if purpose == "PASSWORD_RESET":
         if not email_delivery_configured():
-            raise HTTPException(
-                503,
-                "Email service is not configured. Configure Gmail API credentials in .env.",
-            )
+            raise HTTPException(503, gmail_unconfigured_message())
         if user:
             issue_otp(db, user.email, "PASSWORD_RESET", recipient_name=user.name, enforce_cooldown=True)
         return _otp_response(
@@ -187,6 +186,7 @@ def otp_config():
         "gmail_configured": gmail_configured(),
         "delivery": active_delivery_method(),
         "sender_email": active_sender_email() if configured else None,
+        "missing_gmail_vars": missing_gmail_vars(),
     }
 
 
@@ -270,10 +270,7 @@ async def google_login(body: GoogleCredentialIn, db: Session = Depends(get_db)):
 @router.post("/forgot-password", status_code=202)
 def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
     if not email_delivery_configured():
-        raise HTTPException(
-            503,
-            "Email service is not configured. Configure Gmail API credentials in .env.",
-        )
+        raise HTTPException(503, gmail_unconfigured_message())
     email = body.email.strip().lower()
     user = db.query(User).filter(User.email == email, User.active.is_(True)).first()
     if user:

@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import secrets
 import smtplib
 import time
@@ -48,6 +49,7 @@ GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
 _BOOT_SMTP = (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM, SMTP_USE_SSL)
 _BOOT_GMAIL = (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, GMAIL_REFRESH_TOKEN)
 _PENDING_OAUTH_STATES: dict[str, dict] = {}
+_CACHED_GMAIL_STATE: dict = {"key": None, "creds": None}
 
 
 def _read_local_oauth_client_json() -> tuple[str, str]:
@@ -62,28 +64,39 @@ def _read_local_oauth_client_json() -> tuple[str, str]:
         return "", ""
 
 
+def _clean_env_val(raw: str | None) -> str:
+    return str(raw or "").strip().strip('"').strip("'")
+
+
 def get_gmail_settings() -> dict:
-    """Resolve Gmail API OAuth settings dynamically from .env (preserving explicit monkeypatches)."""
+    """Resolve Gmail API OAuth settings dynamically from env and .env (preserving test monkeypatches)."""
     if (GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, GMAIL_REFRESH_TOKEN) != _BOOT_GMAIL:
-        sender = (GMAIL_SENDER or "").strip()
-        client_id = (GMAIL_CLIENT_ID or "").strip()
-        client_secret = (GMAIL_CLIENT_SECRET or "").strip()
-        redirect_uri = (GMAIL_REDIRECT_URI or "").strip() or "http://localhost:8001/oauth/google/callback"
-        refresh_token = (GMAIL_REFRESH_TOKEN or "").strip()
+        sender = _clean_env_val(GMAIL_SENDER)
+        client_id = _clean_env_val(GMAIL_CLIENT_ID)
+        client_secret = _clean_env_val(GMAIL_CLIENT_SECRET)
+        redirect_uri = _clean_env_val(GMAIL_REDIRECT_URI) or "http://localhost:8001/oauth/google/callback"
+        refresh_token = _clean_env_val(GMAIL_REFRESH_TOKEN)
     else:
         file_vals = dotenv_values(ENV_PATH) if ENV_PATH.is_file() else {}
-        sender = str(file_vals.get("GMAIL_SENDER") or GMAIL_SENDER or "").strip()
-        client_id = str(file_vals.get("GMAIL_CLIENT_ID") or GMAIL_CLIENT_ID or "").strip()
-        client_secret = str(file_vals.get("GMAIL_CLIENT_SECRET") or GMAIL_CLIENT_SECRET or "").strip()
+        sender = _clean_env_val(
+            os.getenv("GMAIL_SENDER")
+            or os.getenv("GMAIL_SENDER_EMAIL")
+            or os.getenv("GMAIL_FROM")
+            or file_vals.get("GMAIL_SENDER")
+            or file_vals.get("GMAIL_SENDER_EMAIL")
+            or file_vals.get("GMAIL_FROM")
+            or GMAIL_SENDER
+        )
+        client_id = _clean_env_val(os.getenv("GMAIL_CLIENT_ID") or file_vals.get("GMAIL_CLIENT_ID") or GMAIL_CLIENT_ID)
+        client_secret = _clean_env_val(os.getenv("GMAIL_CLIENT_SECRET") or file_vals.get("GMAIL_CLIENT_SECRET") or GMAIL_CLIENT_SECRET)
         if not client_id or not client_secret:
             json_id, json_secret = _read_local_oauth_client_json()
             client_id = client_id or json_id
             client_secret = client_secret or json_secret
-        redirect_uri = (
-            str(file_vals.get("GMAIL_REDIRECT_URI") or GMAIL_REDIRECT_URI or "").strip()
-            or "http://localhost:8001/oauth/google/callback"
-        )
-        refresh_token = str(file_vals.get("GMAIL_REFRESH_TOKEN") or GMAIL_REFRESH_TOKEN or "").strip()
+        redirect_uri = _clean_env_val(
+            os.getenv("GMAIL_REDIRECT_URI") or file_vals.get("GMAIL_REDIRECT_URI") or GMAIL_REDIRECT_URI
+        ) or "http://localhost:8001/oauth/google/callback"
+        refresh_token = _clean_env_val(os.getenv("GMAIL_REFRESH_TOKEN") or file_vals.get("GMAIL_REFRESH_TOKEN") or GMAIL_REFRESH_TOKEN)
     return {
         "sender": sender,
         "client_id": client_id,
@@ -93,27 +106,48 @@ def get_gmail_settings() -> dict:
     }
 
 
-def gmail_configured() -> bool:
+def missing_gmail_vars() -> list[str]:
     cfg = get_gmail_settings()
-    return all((cfg["sender"], cfg["client_id"], cfg["client_secret"], cfg["refresh_token"]))
+    mapping = [
+        ("GMAIL_SENDER", cfg["sender"]),
+        ("GMAIL_CLIENT_ID", cfg["client_id"]),
+        ("GMAIL_CLIENT_SECRET", cfg["client_secret"]),
+        ("GMAIL_REFRESH_TOKEN", cfg["refresh_token"]),
+    ]
+    return [name for name, val in mapping if not val]
+
+
+def gmail_configured() -> bool:
+    return not missing_gmail_vars()
+
+
+def gmail_unconfigured_message() -> str:
+    missing = missing_gmail_vars()
+    missing_part = f" Missing: {', '.join(missing)}." if missing else ""
+    return (
+        "Email service is not configured."
+        f"{missing_part} Set GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN in Render Environment or .env."
+    )
 
 
 def get_gmail_credentials() -> Credentials:
     """Build OAuth credentials from the stored refresh token and ensure a valid access token."""
     cfg = get_gmail_settings()
-    if not all((cfg["sender"], cfg["client_id"], cfg["client_secret"], cfg["refresh_token"])):
-        raise HTTPException(
-            503,
-            "Gmail API is not configured. Set GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN.",
+    if missing_gmail_vars():
+        raise HTTPException(503, gmail_unconfigured_message())
+
+    cache_key = (cfg["client_id"], cfg["client_secret"], cfg["refresh_token"])
+    creds = _CACHED_GMAIL_STATE["creds"] if _CACHED_GMAIL_STATE["key"] == cache_key else None
+    if creds is None:
+        creds = Credentials(
+            token=None,
+            refresh_token=cfg["refresh_token"],
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=cfg["client_id"],
+            client_secret=cfg["client_secret"],
         )
-    creds = Credentials(
-        token=None,
-        refresh_token=cfg["refresh_token"],
-        token_uri="https://oauth2.googleapis.com/token",
-        client_id=cfg["client_id"],
-        client_secret=cfg["client_secret"],
-        scopes=GMAIL_SCOPES,
-    )
+        _CACHED_GMAIL_STATE["key"] = cache_key
+        _CACHED_GMAIL_STATE["creds"] = creds
     if not creds.valid:
         creds.refresh(GoogleAuthRequest())
     return creds
@@ -311,10 +345,7 @@ def send_otp_email(email: str, recipient_name: str, purpose: str, otp: str) -> s
 
     cfg = get_smtp_settings()
     if not all((cfg["host"], cfg["username"], cfg["password"], cfg["sender"])):
-        raise HTTPException(
-            503,
-            "Email service is not configured. Add GMAIL_SENDER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, and GMAIL_REFRESH_TOKEN in .env.",
-        )
+        raise HTTPException(503, gmail_unconfigured_message())
 
     subject, body = _email_subject_and_body(recipient_name, purpose, otp)
     message = EmailMessage()
@@ -393,9 +424,16 @@ def issue_otp(
         db.commit()
         raise
     except RefreshError as exc:
-        logger.warning("Gmail OAuth refresh failed for %s: %s", clean_email, exc)
+        _CACHED_GMAIL_STATE["key"] = None
+        _CACHED_GMAIL_STATE["creds"] = None
+        err_text = str(exc)
+        logger.warning("Gmail OAuth refresh failed for %s: %s", clean_email, err_text)
         db.delete(row)
         db.commit()
+        if "invalid_client" in err_text or "unauthorized_client" in err_text:
+            raise HTTPException(503, "Gmail OAuth client error (invalid_client). Check GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Render Environment.")
+        if "invalid_grant" in err_text:
+            raise HTTPException(503, "Gmail refresh token rejected (invalid_grant: expired, revoked, or belongs to a different OAuth client). Re-authorize Gmail OAuth locally and update GMAIL_REFRESH_TOKEN in Render.")
         raise HTTPException(503, "Gmail API authorization expired or invalid. Re-authorize Gmail OAuth and update GMAIL_REFRESH_TOKEN.")
     except HttpError as exc:
         logger.warning("Gmail API request failed for %s: %s", clean_email, exc)

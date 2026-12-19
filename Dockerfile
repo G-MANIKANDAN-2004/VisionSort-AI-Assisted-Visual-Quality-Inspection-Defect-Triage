@@ -18,7 +18,7 @@ COPY backend ./backend
 COPY frontend ./frontend
 COPY models ./models
 
-RUN mkdir -p /data/storage/uploads /data/storage/annotated /data/storage/references /app/models
+RUN mkdir -p /data/storage/uploads /data/storage/annotated /data/storage/references /data/storage/avatars /app/models
 
 EXPOSE 8000
 

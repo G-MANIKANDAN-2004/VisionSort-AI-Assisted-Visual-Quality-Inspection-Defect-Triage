@@ -284,7 +284,8 @@ def test_multi_angle_gemini_reuses_single_analysis_without_redundant_calls(monke
 
     gemini_calls = []
 
-    def mock_post(self, url, params=None, json=None, **kwargs):
+    def mock_post(self, url, params=None, json=None, headers=None, **kwargs):
+        assert (headers or {}).get("x-goog-api-key") == "test-gemini-key"
         gemini_calls.append(url)
         payload = {
             "product_name": "Test Steel Spanner",

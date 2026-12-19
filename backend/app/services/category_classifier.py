@@ -382,7 +382,7 @@ def analyze_with_gemini(image: Image.Image) -> dict | None:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
     try:
         with httpx.Client(timeout=15.0) as client:
-            resp = client.post(url, params={"key": gemini_key}, json=payload)
+            resp = client.post(url, headers={"x-goog-api-key": gemini_key}, json=payload)
             resp.raise_for_status()
             data = resp.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -790,7 +790,7 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
         try:
             with httpx.Client(timeout=20.0) as client:
-                resp = client.post(url, params={"key": gemini_key}, json={
+                resp = client.post(url, headers={"x-goog-api-key": gemini_key}, json={
                     "contents": [{"parts": parts}],
                     "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
                 })

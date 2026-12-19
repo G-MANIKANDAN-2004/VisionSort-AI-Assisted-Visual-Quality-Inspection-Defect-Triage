@@ -117,6 +117,7 @@ def _detect_with_clip_opencv(img: Image.Image, labels: list[str]) -> tuple[list[
     text_feats = _get_defect_text_feats(bundle)
 
     rgb = img.convert("RGB")
+    rgb.thumbnail((1024, 1024))
     W, H = rgb.size
     patches: list[tuple[Image.Image, tuple[float, float, float, float]]] = []
     for r in range(3):
@@ -132,11 +133,16 @@ def _detect_with_clip_opencv(img: Image.Image, labels: list[str]) -> tuple[list[
             ))
             patches.append((crop, (x_rel, y_rel, size_rel, size_rel)))
 
-    tensors = torch.stack([preprocess(crop) for crop, _ in patches])
+    sim_rows = []
     with torch.no_grad():
-        img_feats = model.encode_image(tensors)
-        img_feats = img_feats / img_feats.norm(dim=-1, keepdim=True)
-        sims = (img_feats @ text_feats.T).cpu().numpy()  # shape (9, 7)
+        for crop, _ in patches:
+            tensor = preprocess(crop).unsqueeze(0)
+            feat = model.encode_image(tensor)
+            feat = feat / feat.norm(dim=-1, keepdim=True)
+            sim_rows.append((feat @ text_feats.T).squeeze(0).cpu().numpy())
+            del tensor, feat
+    sims = np.stack(sim_rows, axis=0)  # shape (9, 7)
+    rgb.close()
 
     allowed_lower = {lbl.strip().lower() for lbl in labels if lbl.strip()}
     findings: list[Detection] = []
@@ -167,10 +173,18 @@ def _detect_with_clip_opencv(img: Image.Image, labels: list[str]) -> tuple[list[
         bx, by, bw, bh = _refine_box_opencv(crop, box)
         findings.append(Detection(label=label, confidence=conf, x=bx, y=by, w=bw, h=bh))
 
+    for crop, _ in patches:
+        crop.close()
     return findings, "openclip+opencv:ViT-B-32", False
 
 
-def detect(img: Image.Image, category: str, labels: list[str], vision_analysis: dict | None = None):
+def detect(
+    img: Image.Image,
+    category: str,
+    labels: list[str],
+    vision_analysis: dict | None = None,
+    view_name: str | None = None,
+):
     """Return (detections, model_version, simulated)."""
     path = model_path(category)
     if YOLO is not None and path.exists():
@@ -189,8 +203,12 @@ def detect(img: Image.Image, category: str, labels: list[str], vision_analysis: 
         analysis = vision_analysis or analyze_with_gemini(img)
         if analysis is not None:
             dets = []
+            norm_view = (view_name or "").strip().lower()
             for d in analysis.get("defects", []):
                 try:
+                    d_view = str(d.get("view") or "").strip().lower()
+                    if norm_view and d_view and d_view != norm_view and norm_view not in d_view:
+                        continue
                     label = str(d.get("label") or "Defect").strip()
                     conf = max(0.0, min(1.0, float(d.get("confidence") or 0.75)))
                     x = max(0.0, min(0.95, float(d.get("x") or 0.25)))

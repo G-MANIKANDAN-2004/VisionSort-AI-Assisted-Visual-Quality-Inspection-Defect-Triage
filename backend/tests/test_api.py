@@ -249,3 +249,79 @@ def test_gmail_refresh_error_reports_clear_503_and_cleans_otp(monkeypatch):
         })
         assert resp.status_code == 503
         assert "invalid_grant" in resp.json()["detail"]
+
+
+def test_low_memory_guard_skips_clip_and_bounds_large_images(monkeypatch):
+    from app.services import category_classifier, preprocess
+
+    monkeypatch.setattr(category_classifier, "LOW_MEMORY_MODE", True)
+    monkeypatch.setattr(category_classifier, "ENABLE_LOCAL_CLIP", False)
+    monkeypatch.setattr(category_classifier, "ENABLE_TORCHVISION_FALLBACK", False)
+    monkeypatch.setattr(category_classifier, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(category_classifier, "_clip_bundle", None)
+
+    large_buf = io.BytesIO()
+    Image.new("RGB", (2560, 1920), (120, 130, 140)).save(large_buf, "JPEG")
+    raw_img = preprocess.load_image(large_buf.getvalue())
+    bounded = preprocess.downscale_for_analysis(raw_img, 1280)
+    assert max(bounded.size) == 1280
+    assert category_classifier._get_clip_bundle() is None
+    res = category_classifier.classify(bounded)
+    assert res["status"] == "classifier_unavailable"
+    assert "low-memory mode" in res["message"].lower()
+    raw_img.close()
+    bounded.close()
+
+
+def test_multi_angle_gemini_reuses_single_analysis_without_redundant_calls(monkeypatch):
+    import httpx
+    from app.services import category_classifier, detector
+    from app.routers import inspections as inspections_router
+
+    monkeypatch.setattr(category_classifier, "GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setattr(detector, "GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setattr(inspections_router, "GEMINI_API_KEY", "test-gemini-key")
+
+    gemini_calls = []
+
+    def mock_post(self, url, params=None, json=None, **kwargs):
+        gemini_calls.append(url)
+        payload = {
+            "product_name": "Test Steel Spanner",
+            "product_type": "Spanner",
+            "category": "Tools and Equipment",
+            "material": "Chrome Vanadium Steel",
+            "shape_structure": "Elongated tool profile",
+            "characteristics": "Brushed steel finish",
+            "usage": "Fastening bolts",
+            "details": "Analyzed front and back together",
+            "confidence": 0.92,
+            "condition": "DEFECTIVE",
+            "defects": [
+                {"label": "Scratch", "view": "front", "confidence": 0.88, "x": 0.2, "y": 0.2, "w": 0.3, "h": 0.3},
+            ],
+        }
+        import json as _json
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": _json.dumps(payload)}]}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+
+    with TestClient(app) as c:
+        tok, _, _ = _register_and_login_via_otp(c, monkeypatch, "Gemini Reuse", "gemini-reuse@example.test", "VisionPass123")
+        headers = {"Authorization": f"Bearer {tok}"}
+        files = [
+            ("front_image", ("front.png", png(), "image/png")),
+            ("back_image", ("back.png", png(), "image/png")),
+        ]
+        res = c.post("/api/inspections/multi-angle", headers=headers, data={"image_views": '["front", "back"]'}, files=files)
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["product_name"] == "Test Steel Spanner"
+        assert len(gemini_calls) == 1
+        by_view = {img["view_name"]: img for img in body["images"]}
+        assert len(by_view["front"]["predictions"]) == 1
+        assert len(by_view["back"]["predictions"]) == 0

@@ -28,6 +28,47 @@ def _resolve_database_url(raw: str) -> str:
     return val
 
 
+def _resolve_models_dir(raw: str) -> Path:
+    val = (raw or "").strip()
+    if val:
+        p = Path(val)
+        return p if p.is_absolute() else (ROOT_DIR / p)
+    backend_models = Path(__file__).resolve().parents[1] / "models"
+    root_models = ROOT_DIR / "models"
+    if (root_models / "clip_vocab_cache.pt").is_file() or any(root_models.glob("*.pt")):
+        return root_models
+    return backend_models
+
+
+def _detect_container_memory_mb() -> int | None:
+    """Detect Linux container/cgroup memory limit (MB) for Render/Docker memory budgeting."""
+    for cgroup_file in (
+        Path("/sys/fs/cgroup/memory.max"),
+        Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"),
+    ):
+        try:
+            raw = cgroup_file.read_text(encoding="utf-8").strip()
+            if raw and raw != "max":
+                val_bytes = int(raw)
+                # Values >= 1 TB usually represent unlimited host memory in cgroup v1
+                if 64 * 1024 * 1024 <= val_bytes < 1024 ** 4:
+                    return int(val_bytes // (1024 * 1024))
+        except (OSError, ValueError):
+            continue
+    if os.getenv("RENDER", "").strip().lower() == "true":
+        return 512
+    return None
+
+
+def _resolve_bool_mode(env_name: str, auto_default: bool) -> bool:
+    raw = os.getenv(env_name, "auto").strip().lower()
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return auto_default
+
+
 DATABASE_URL = _resolve_database_url(os.getenv("DATABASE_URL", ""))
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-me")
 ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "480"))
@@ -39,10 +80,15 @@ REFERENCE_LIBRARY_DIR = _resolve_project_path(
     os.getenv("REFERENCE_LIBRARY_DIR", ""),
     Path(__file__).resolve().parents[1] / "Reference_Images",
 )
-MODELS_DIR = _resolve_project_path(
-    os.getenv("MODELS_DIR", ""),
-    Path(__file__).resolve().parents[1] / "models",
+MODELS_DIR = _resolve_models_dir(os.getenv("MODELS_DIR", ""))
+CONTAINER_MEMORY_MB = _detect_container_memory_mb()
+LOW_MEMORY_MODE = _resolve_bool_mode(
+    "LOW_MEMORY_MODE",
+    CONTAINER_MEMORY_MB is not None and CONTAINER_MEMORY_MB <= 1024,
 )
+ENABLE_LOCAL_CLIP = _resolve_bool_mode("ENABLE_LOCAL_CLIP", not LOW_MEMORY_MODE)
+ENABLE_TORCHVISION_FALLBACK = _resolve_bool_mode("ENABLE_TORCHVISION_FALLBACK", not LOW_MEMORY_MODE)
+ANALYSIS_MAX_SIDE = max(512, int(os.getenv("ANALYSIS_MAX_SIDE", "1280")))
 DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF_THRESHOLD", "0.6"))
 DEFAULT_FAIL_COUNT = int(os.getenv("DEFAULT_FAIL_COUNT", "2"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()

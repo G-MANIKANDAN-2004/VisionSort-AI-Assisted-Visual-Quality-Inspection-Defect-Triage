@@ -1,3 +1,4 @@
+import gc
 import json
 import re
 import uuid
@@ -9,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session, joinedload
 
 from ..auth import current_user, require_roles
-from ..config import ALLOWED_TYPES, GEMINI_API_KEY, MAX_UPLOAD_MB, STORAGE_DIR
+from ..config import ALLOWED_TYPES, ANALYSIS_MAX_SIDE, GEMINI_API_KEY, MAX_UPLOAD_MB, STORAGE_DIR
 from ..database import get_db
 from ..models import Inspection, InspectionImage, InspectionRun, Prediction, Product, ReferenceImage, Review, UploadedImage, User
 from ..schemas import BulkDeleteIn, InspectionOut, ReviewIn
@@ -143,12 +144,17 @@ async def analyze_views(
                 continue
             target = (STORAGE_DIR / row.image_path).resolve()
             if base in target.parents and target.is_file():
+                raw_img = None
                 try:
-                    img = await run_in_threadpool(preprocess.load_image, target.read_bytes())
+                    raw_img = await run_in_threadpool(preprocess.load_image, target.read_bytes())
+                    img = await run_in_threadpool(preprocess.downscale_for_analysis, raw_img, ANALYSIS_MAX_SIDE)
                     loaded_views.append((str(view_key), img))
                     linked_rows.append(row)
                 except preprocess.ImageError:
                     continue
+                finally:
+                    if raw_img is not None:
+                        raw_img.close()
     if files:
         try:
             names = json.loads(image_views) if image_views else []
@@ -160,17 +166,30 @@ async def analyze_views(
             data = await upload.read()
             if not data or len(data) > MAX_UPLOAD_MB * 1024 * 1024:
                 continue
+            raw_img = None
             try:
-                img = await run_in_threadpool(preprocess.load_image, data)
+                raw_img = await run_in_threadpool(preprocess.load_image, data)
+                img = await run_in_threadpool(preprocess.downscale_for_analysis, raw_img, ANALYSIS_MAX_SIDE)
                 view_name = str(names[idx]) if idx < len(names) else f"view-{idx + 1}"
                 loaded_views.append((view_name, img))
             except preprocess.ImageError:
                 continue
+            finally:
+                if raw_img is not None:
+                    raw_img.close()
+                del data
 
     if not loaded_views:
         raise HTTPException(422, "No valid uploaded images to analyze")
 
-    result = await run_in_threadpool(classify_multi_view, loaded_views)
+    try:
+        result = await run_in_threadpool(classify_multi_view, loaded_views)
+    finally:
+        for _, view_img in loaded_views:
+            if hasattr(view_img, "close"):
+                view_img.close()
+        loaded_views.clear()
+        gc.collect()
     for row in linked_rows:
         row.main_object = str(result.get("product_type") or result.get("product_name") or "")[:255]
         row.product_category = str(result.get("category") or "UNKNOWN")[:255]
@@ -262,14 +281,16 @@ async def create_inspection(
             abs_path = (STORAGE_DIR / row.image_path).resolve()
             if STORAGE_DIR.resolve() not in abs_path.parents or not abs_path.is_file():
                 raise HTTPException(404, f"Stored image file missing for {view}")
+            raw_img = None
             try:
-                image = await run_in_threadpool(preprocess.load_image, abs_path.read_bytes())
+                raw_img = await run_in_threadpool(preprocess.load_image, abs_path.read_bytes())
+                image = await run_in_threadpool(preprocess.downscale_for_analysis, raw_img, ANALYSIS_MAX_SIDE)
             except preprocess.ImageError as exc:
                 raise HTTPException(422, f"{row.original_filename or view}: {exc}")
-            classification = await run_in_threadpool(classify, image) if (GEMINI_API_KEY and (auto_classify or not product_id)) else None
-            if classification:
-                classifications.append({"view": view, **classification})
-            processed.append({"view": view, "image": image, "classification": classification})
+            finally:
+                if raw_img is not None:
+                    raw_img.close()
+            processed.append({"view": view, "image": image, "classification": None})
     else:
         for upload, view in zip(uploads, views):
             if upload.content_type not in ALLOWED_TYPES:
@@ -277,14 +298,17 @@ async def create_inspection(
             data = await upload.read()
             if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
                 raise HTTPException(413, f"{upload.filename or view}: image larger than {MAX_UPLOAD_MB} MB")
+            raw_img = None
             try:
-                image = preprocess.load_image(data)
+                raw_img = await run_in_threadpool(preprocess.load_image, data)
+                image = await run_in_threadpool(preprocess.downscale_for_analysis, raw_img, ANALYSIS_MAX_SIDE)
             except preprocess.ImageError as exc:
                 raise HTTPException(422, f"{upload.filename or view}: {exc}")
-            classification = await run_in_threadpool(classify, image) if (GEMINI_API_KEY and (auto_classify or not product_id)) else None
-            if classification:
-                classifications.append({"view": view, **classification})
-            processed.append({"view": view, "image": image, "classification": classification})
+            finally:
+                if raw_img is not None:
+                    raw_img.close()
+                del data
+            processed.append({"view": view, "image": image, "classification": None})
 
     def _snapshot_products(items: list[Product]) -> list[SimpleNamespace]:
         snapshots = []
@@ -395,6 +419,10 @@ async def create_inspection(
 
     joint_cls = await run_in_threadpool(classify_multi_view, [(item["view"], item["image"]) for item in processed])
     if joint_cls.get("status") == "classified":
+        for item in processed:
+            if item.get("classification") is None:
+                item["classification"] = joint_cls
+                classifications.append({"view": item["view"], **joint_cls})
         detected_category = joint_cls.get("category") or detected_category
         category_confidence = joint_cls.get("confidence")
         if joint_cls.get("product_type"):
@@ -544,7 +572,10 @@ async def create_inspection(
     for item in processed:
         image = item["image"]
         try:
-            detections, model_version, simulated = await run_in_threadpool(detector.detect, image, product.category, labels, item.get("classification"))
+            gemini_hint = joint_cls if str(joint_cls.get("provider") or "").startswith("gemini:") else item.get("classification")
+            detections, model_version, simulated = await run_in_threadpool(
+                detector.detect, image, product.category, labels, gemini_hint, item["view"]
+            )
             item["detection_error"] = ""
         except Exception as exc:
             detections, model_version, simulated = [], "unavailable:detector-error", True
@@ -641,6 +672,13 @@ async def create_inspection(
     except Exception:
         db.rollback()
         raise
+    finally:
+        for item in processed:
+            img = item.get("image")
+            if img is not None and hasattr(img, "close"):
+                img.close()
+            item["image"] = None
+        gc.collect()
     return to_out(inspection)
 
 

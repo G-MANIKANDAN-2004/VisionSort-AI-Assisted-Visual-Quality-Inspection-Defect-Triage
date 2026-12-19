@@ -11,11 +11,19 @@ Supports:
    no trained classifier or vision API key is available.
 """
 import base64
+import gc
 import io
 import json
 import numpy as np
 from PIL import Image
-from ..config import GEMINI_API_KEY, GEMINI_MODEL, MODELS_DIR
+from ..config import (
+    ENABLE_LOCAL_CLIP,
+    ENABLE_TORCHVISION_FALLBACK,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+    LOW_MEMORY_MODE,
+    MODELS_DIR,
+)
 
 CLASSIFIER_PATH = MODELS_DIR / "category-classifier.pt"
 CONFIDENCE_THRESHOLD = 0.75
@@ -307,10 +315,14 @@ def _shape_and_structure(image: Image.Image) -> str:
 
 def _encode_jpeg_b64(image: Image.Image) -> str:
     thumb = image.copy()
-    thumb.thumbnail((1024, 1024))
     buf = io.BytesIO()
-    thumb.convert("RGB").save(buf, format="JPEG", quality=88)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    try:
+        thumb.thumbnail((1024, 1024))
+        thumb.convert("RGB").save(buf, format="JPEG", quality=88)
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+    finally:
+        thumb.close()
+        buf.close()
 
 
 def analyze_with_gemini(image: Image.Image) -> dict | None:
@@ -374,8 +386,10 @@ def analyze_with_gemini(image: Image.Image) -> dict | None:
 
 
 def _get_clip_bundle():
-    """Load OpenCLIP ViT-B-32 once and precompute normalized prompt embeddings."""
+    """Load OpenCLIP ViT-B-32 once (skipped automatically on low-memory containers <= 1024 MB)."""
     global _clip_bundle, _clip_load_failed
+    if not ENABLE_LOCAL_CLIP:
+        return None
     if _clip_bundle is not None:
         return _clip_bundle
     if _clip_load_failed:
@@ -390,6 +404,11 @@ def _get_clip_bundle():
         import hashlib
         import os
         from pathlib import Path
+        try:
+            torch.set_num_threads(1)
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            pass
         hf_cache = Path.home() / ".cache" / "huggingface" / "hub" / "models--timm--vit_base_patch32_clip_224.openai" / "snapshots"
         if hf_cache.is_dir() and any(hf_cache.iterdir()):
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -402,13 +421,15 @@ def _get_clip_bundle():
         ).hexdigest()[:16]
         cache_path = MODELS_DIR / "clip_vocab_cache.pt"
         cached = None
-        if cache_path.is_file():
-            try:
-                loaded = torch.load(cache_path, map_location="cpu", weights_only=True)
-                if isinstance(loaded, dict) and loaded.get("sig") == vocab_sig:
-                    cached = loaded
-            except Exception:
-                cached = None
+        for candidate in (cache_path, MODELS_DIR.parent / "models" / "clip_vocab_cache.pt"):
+            if candidate.is_file():
+                try:
+                    loaded = torch.load(candidate, map_location="cpu", weights_only=True)
+                    if isinstance(loaded, dict) and loaded.get("sig") == vocab_sig:
+                        cached = loaded
+                        break
+                except Exception:
+                    cached = None
 
         if cached is not None:
             product_feats = cached["product_feats"]
@@ -472,10 +493,19 @@ def _classify_with_clip(views: list[tuple[str, Image.Image]]) -> dict | None:
     model = bundle["model"]
     preprocess = bundle["preprocess"]
 
-    tensors = torch.stack([preprocess(img.convert("RGB")) for _, img in views[:8]])
+    per_view_feats = []
     with torch.no_grad():
-        img_feats = model.encode_image(tensors)
-        img_feats = img_feats / img_feats.norm(dim=-1, keepdim=True)
+        for _, img in views[:8]:
+            thumb = img.copy()
+            thumb.thumbnail((512, 512))
+            tensor = preprocess(thumb.convert("RGB")).unsqueeze(0)
+            thumb.close()
+            feat = model.encode_image(tensor)
+            feat = feat / feat.norm(dim=-1, keepdim=True)
+            per_view_feats.append(feat.cpu())
+            del tensor, feat
+        img_feats = torch.cat(per_view_feats, dim=0)
+        del per_view_feats
         fused = img_feats.mean(dim=0, keepdim=True)
         fused = fused / fused.norm(dim=-1, keepdim=True)
 
@@ -565,22 +595,32 @@ def _classify_with_clip(views: list[tuple[str, Image.Image]]) -> dict | None:
 
 
 def _classify_with_torchvision(image: Image.Image) -> dict | None:
+    if not ENABLE_TORCHVISION_FALLBACK:
+        return None
     try:
         import torch
         from torchvision.models import MobileNet_V3_Small_Weights, mobilenet_v3_small
     except ImportError:
         return None
 
+    try:
+        torch.set_num_threads(1)
+    except RuntimeError:
+        pass
     global _tv_model, _tv_weights
     if _tv_model is None:
         _tv_weights = MobileNet_V3_Small_Weights.DEFAULT
         _tv_model = mobilenet_v3_small(weights=_tv_weights)
         _tv_model.eval()
     preprocess_fn = _tv_weights.transforms()
-    batch = preprocess_fn(image.convert("RGB")).unsqueeze(0)
+    thumb = image.copy()
+    thumb.thumbnail((512, 512))
+    batch = preprocess_fn(thumb.convert("RGB")).unsqueeze(0)
+    thumb.close()
     with torch.no_grad():
         probs = torch.nn.functional.softmax(_tv_model(batch)[0], dim=0)
         score, idx = torch.max(probs, dim=0)
+    del batch
     label = str(_tv_weights.meta["categories"][int(idx)]).strip()
     conf = float(score)
     matched = _match_category(label)
@@ -650,17 +690,23 @@ def classify(image: Image.Image) -> dict:
         return tv_result
 
     # 5. Honest fallback: report actual visual characteristics, never invent a fake product name
+    unavailable_msg = (
+        "Server is running in low-memory mode (<=1024 MB RAM); configure GEMINI_API_KEY in Render/environment for AI identification and defect analysis."
+        if LOW_MEMORY_MODE and not GEMINI_API_KEY
+        else "Add GEMINI_API_KEY in .env or install ultralytics/models/category-classifier.pt for automatic object identification."
+    )
     return {
         "category_key": None,
         "category": "UNKNOWN",
         "product_name": "",
         "product_type": None,
         "material": "",
+        "shape_structure": _shape_and_structure(image),
         "characteristics": _visual_characteristics(image),
         "confidence": 0.0,
         "status": "classifier_unavailable",
         "provider": "visual-descriptor",
-        "message": "Add GEMINI_API_KEY in .env or install ultralytics/models/category-classifier.pt for automatic object identification.",
+        "message": unavailable_msg,
     }
 
 
@@ -684,10 +730,10 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
                 "of the SAME product. Analyze ALL views together to accurately identify the product and return ONLY valid JSON with keys:\n"
                 '{"product_name": string, "product_type": string, '
                 '"category": one of ["Steel & Metal","Electronics","Personal Accessories","Water Bottles","Tools and Equipment","Agriculture & Greenery","Plastic","Textiles","Other Materials"], '
-                '"material": string, "characteristics": string, "details": string, "confidence": float 0..1, '
+                '"material": string, "shape_structure": string, "characteristics": string, "usage": string, "details": string, "confidence": float 0..1, '
                 '"condition": one of ["GOOD","DEFECTIVE","UNCERTAIN"], '
                 '"defects": [{"label": string, "view": string, "confidence": float 0..1, "x": float 0..1, "y": float 0..1, "w": float 0..1, "h": float 0..1}]}.\n'
-                "Rules: Combine evidence from all uploaded angles. Only report defects actually visible. "
+                "Rules: Combine evidence from all uploaded angles. Only report defects actually visible in the specified view. "
                 "If intact with no visible defect, set condition='GOOD' and defects=[]."
             )
         }]
@@ -703,17 +749,23 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
                 })
                 resp.raise_for_status()
                 data = resp.json()
-            parsed = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
+            del parts
+            gc.collect()
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
             cat_label = str(parsed.get("category") or "Other Materials").strip()
             matched = _match_category(f"{cat_label} {parsed.get('product_name', '')} {parsed.get('product_type', '')}")
             cat_key, resolved_cat = matched if matched else ("other-materials", cat_label)
+            prod_type = str(parsed.get("product_type") or "").strip()
             return {
                 "category_key": cat_key,
                 "category": resolved_cat,
                 "product_name": str(parsed.get("product_name") or "").strip(),
-                "product_type": str(parsed.get("product_type") or "").strip(),
+                "product_type": prod_type,
                 "material": str(parsed.get("material") or "").strip(),
+                "shape_structure": str(parsed.get("shape_structure") or _shape_and_structure(views[0][1])).strip(),
                 "characteristics": str(parsed.get("characteristics") or "").strip(),
+                "usage": str(parsed.get("usage") or USAGE_BY_TYPE.get(prod_type, "")).strip(),
                 "details": str(parsed.get("details") or "").strip(),
                 "confidence": round(float(parsed.get("confidence") or 0.85), 4),
                 "condition": str(parsed.get("condition") or "UNCERTAIN").upper(),
@@ -724,6 +776,8 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
                 "message": "",
             }
         except Exception:
+            del parts
+            gc.collect()
             pass
 
     # 2. Local OpenCLIP joint multi-view identification

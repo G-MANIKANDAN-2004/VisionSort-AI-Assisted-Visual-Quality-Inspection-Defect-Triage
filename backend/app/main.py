@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
 from .config import FRONTEND_BASE_URL, STORAGE_DIR
 from .database import Base, engine, SessionLocal
 from .models import Product
@@ -73,6 +74,8 @@ def seed_products():
         existing = {product.name for product in db.query(Product.name).all()}
         db.add_all([product for product in defaults if product.name not in existing])
         db.commit()
+    except IntegrityError:
+        db.rollback()
     finally:
         db.close()
 
@@ -98,7 +101,7 @@ for origin in (o.strip().rstrip("/") for o in FRONTEND_BASE_URL.split(",") if o.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
-    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.vercel\.app",
+    allow_origin_regex=r"https://[a-zA-Z0-9.-]+\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

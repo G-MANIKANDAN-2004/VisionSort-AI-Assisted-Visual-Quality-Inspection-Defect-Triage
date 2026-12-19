@@ -14,6 +14,9 @@ import base64
 import gc
 import io
 import json
+import logging
+import os
+import re
 import numpy as np
 from PIL import Image
 from ..config import (
@@ -24,6 +27,10 @@ from ..config import (
     LOW_MEMORY_MODE,
     MODELS_DIR,
 )
+
+logger = logging.getLogger("visionsort.classifier")
+_BOOT_GEMINI = (GEMINI_API_KEY, GEMINI_MODEL)
+_last_gemini_error = ""
 
 CLASSIFIER_PATH = MODELS_DIR / "category-classifier.pt"
 CONFIDENCE_THRESHOLD = 0.75
@@ -325,9 +332,29 @@ def _encode_jpeg_b64(image: Image.Image) -> str:
         buf.close()
 
 
+def _effective_gemini_config() -> tuple[str, str]:
+    if (GEMINI_API_KEY, GEMINI_MODEL) != _BOOT_GEMINI:
+        key = (GEMINI_API_KEY or "").strip().strip('"').strip("'")
+        model = (GEMINI_MODEL or "gemini-2.5-flash").strip().strip('"').strip("'") or "gemini-2.5-flash"
+        return key, model
+    key = (os.getenv("GEMINI_API_KEY") or GEMINI_API_KEY or "").strip().strip('"').strip("'")
+    model = (os.getenv("GEMINI_MODEL") or GEMINI_MODEL or "gemini-2.5-flash").strip().strip('"').strip("'") or "gemini-2.5-flash"
+    return key, model
+
+
+def _parse_gemini_json(text: str) -> dict:
+    cleaned = (text or "").strip()
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, flags=re.IGNORECASE)
+    if fence:
+        cleaned = fence.group(1).strip()
+    return json.loads(cleaned)
+
+
 def analyze_with_gemini(image: Image.Image) -> dict | None:
     """Zero-shot product identification and visible defect analysis via Gemini Vision API."""
-    if not GEMINI_API_KEY:
+    global _last_gemini_error
+    gemini_key, gemini_model = _effective_gemini_config()
+    if not gemini_key:
         return None
     import httpx
 
@@ -352,14 +379,15 @@ def analyze_with_gemini(image: Image.Image) -> dict | None:
         }],
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
     try:
         with httpx.Client(timeout=15.0) as client:
-            resp = client.post(url, params={"key": GEMINI_API_KEY}, json=payload)
+            resp = client.post(url, params={"key": gemini_key}, json=payload)
             resp.raise_for_status()
             data = resp.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
+        parsed = _parse_gemini_json(text)
+        _last_gemini_error = ""
         cat_label = str(parsed.get("category") or "Other Materials").strip()
         matched = _match_category(f"{cat_label} {parsed.get('product_name', '')} {parsed.get('product_type', '')}")
         cat_key, resolved_cat = matched if matched else ("other-materials", cat_label)
@@ -378,10 +406,12 @@ def analyze_with_gemini(image: Image.Image) -> dict | None:
             "condition": str(parsed.get("condition") or "UNCERTAIN").upper(),
             "defects": parsed.get("defects") if isinstance(parsed.get("defects"), list) else [],
             "status": "classified",
-            "provider": f"gemini:{GEMINI_MODEL}",
+            "provider": f"gemini:{gemini_model}",
             "message": "",
         }
-    except Exception:
+    except Exception as exc:
+        _last_gemini_error = str(exc)[:240]
+        logger.warning("Gemini single-view vision call failed: %s", _last_gemini_error)
         return None
 
 
@@ -690,11 +720,15 @@ def classify(image: Image.Image) -> dict:
         return tv_result
 
     # 5. Honest fallback: report actual visual characteristics, never invent a fake product name
-    unavailable_msg = (
-        "Server is running in low-memory mode (<=1024 MB RAM); configure GEMINI_API_KEY in Render/environment for AI identification and defect analysis."
-        if LOW_MEMORY_MODE and not GEMINI_API_KEY
-        else "Add GEMINI_API_KEY in .env or install ultralytics/models/category-classifier.pt for automatic object identification."
-    )
+    gemini_key, _ = _effective_gemini_config()
+    if gemini_key and _last_gemini_error:
+        unavailable_msg = f"Gemini Vision API error ({_last_gemini_error}); check GEMINI_API_KEY and GEMINI_MODEL on the backend."
+    elif LOW_MEMORY_MODE and not gemini_key:
+        unavailable_msg = (
+            "Server is running in low-memory mode (<=1024 MB RAM); configure GEMINI_API_KEY in Render/environment for AI identification and defect analysis."
+        )
+    else:
+        unavailable_msg = "Add GEMINI_API_KEY in .env or install ultralytics/models/category-classifier.pt for automatic object identification."
     return {
         "category_key": None,
         "category": "UNKNOWN",
@@ -721,7 +755,9 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
         }
 
     # 1. Gemini Vision multi-view joint analysis (if GEMINI_API_KEY configured)
-    if GEMINI_API_KEY:
+    gemini_key, gemini_model = _effective_gemini_config()
+    if gemini_key:
+        global _last_gemini_error
         import httpx
 
         parts = [{
@@ -740,10 +776,10 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
         for view_name, image in views[:8]:
             parts.append({"text": f"View: {view_name}"})
             parts.append({"inline_data": {"mime_type": "image/jpeg", "data": _encode_jpeg_b64(image)}})
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
         try:
             with httpx.Client(timeout=20.0) as client:
-                resp = client.post(url, params={"key": GEMINI_API_KEY}, json={
+                resp = client.post(url, params={"key": gemini_key}, json={
                     "contents": [{"parts": parts}],
                     "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
                 })
@@ -752,7 +788,8 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
             del parts
             gc.collect()
             text = data["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(text)
+            parsed = _parse_gemini_json(text)
+            _last_gemini_error = ""
             cat_label = str(parsed.get("category") or "Other Materials").strip()
             matched = _match_category(f"{cat_label} {parsed.get('product_name', '')} {parsed.get('product_type', '')}")
             cat_key, resolved_cat = matched if matched else ("other-materials", cat_label)
@@ -771,14 +808,15 @@ def classify_multi_view(views: list[tuple[str, Image.Image]]) -> dict:
                 "condition": str(parsed.get("condition") or "UNCERTAIN").upper(),
                 "defects": parsed.get("defects") if isinstance(parsed.get("defects"), list) else [],
                 "status": "classified",
-                "provider": f"gemini:{GEMINI_MODEL}",
+                "provider": f"gemini:{gemini_model}",
                 "view_count": len(views),
                 "message": "",
             }
-        except Exception:
+        except Exception as exc:
+            _last_gemini_error = str(exc)[:240]
+            logger.warning("Gemini multi-view vision call failed: %s", _last_gemini_error)
             del parts
             gc.collect()
-            pass
 
     # 2. Local OpenCLIP joint multi-view identification
     clip_result = _classify_with_clip(views)

@@ -174,7 +174,7 @@ async function analyzeAllViewsTogether() {
   }
 
   try {
-    const res = await api('/api/inspections/analyze-views', { method: 'POST', body: form, timeoutMs: 45000 });
+    const res = await api('/api/inspections/analyze-views', { method: 'POST', body: form, timeoutMs: 75000 });
     const statusEl = $('#category-detection-status');
     const isClassified = res.status === 'classified';
     automaticCategoryConfirmed = isClassified;
@@ -216,7 +216,7 @@ async function analyzeAllViewsTogether() {
         statusEl.textContent = `AI Assistant (${res.view_count} views): ${res.product_name || res.product_type} · ${res.category}${res.material ? ` · ${res.material}` : ''}.`;
       }
     } else if (statusEl) {
-      statusEl.textContent = `Analyzed ${res.view_count} view(s): ${res.characteristics || res.message || ''}`;
+      statusEl.textContent = res.message || `Analyzed ${res.view_count} view(s): ${res.characteristics || 'Verification needed.'}`;
     }
   } catch (err) {
     $('#ai-status-badge').textContent = 'Unavailable';

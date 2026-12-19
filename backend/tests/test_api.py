@@ -385,3 +385,58 @@ def test_qr_signin_generates_scannable_qr_and_issues_single_use_jwt(monkeypatch)
 
         st3 = c.get(f"/api/auth/qr/status/{qr_data['session_id']}", params={"secret": qr_data["qr_code"]})
         assert st3.status_code == 200 and st3.json() == {"status": "consumed"}
+
+
+def test_ai_status_gemini_fenced_json_and_station_trigger(monkeypatch):
+    from app.services import category_classifier
+    from app.routers import inspections as inspections_router
+
+    parsed = category_classifier._parse_gemini_json('```json\n{"product_name": "Chair", "confidence": 0.9}\n```')
+    assert parsed["product_name"] == "Chair"
+
+    monkeypatch.setattr(
+        inspections_router,
+        "classify_multi_view",
+        lambda views: {
+            "category_key": "plastic",
+            "category": "Plastic",
+            "product_name": "Station Test Cap",
+            "product_type": "Cap",
+            "material": "Plastic",
+            "shape_structure": "Circular",
+            "characteristics": "Clean",
+            "usage": "Closure",
+            "details": "Mocked",
+            "confidence": 0.91,
+            "condition": "GOOD",
+            "defects": [],
+            "status": "classified",
+            "provider": "mock",
+            "view_count": len(views),
+            "message": "",
+        },
+    )
+
+    with TestClient(app) as c:
+        tok, _, _ = _register_and_login_via_otp(c, monkeypatch, "Station Admin", "station-admin@example.test", "VisionPass123")
+        headers = {"Authorization": f"Bearer {tok}"}
+
+        status_resp = c.get("/api/inspections/ai-status", headers=headers)
+        assert status_resp.status_code == 200
+        info = status_resp.json()
+        assert "gemini_configured" in info
+        assert "database_backend" in info
+        assert "low_memory_mode" in info
+
+        stations = c.get("/api/stations", headers=headers)
+        assert stations.status_code == 200 and len(stations.json()) >= 1
+        sid = stations.json()[0]["id"]
+
+        trig = c.post(
+            f"/api/stations/{sid}/trigger",
+            headers=headers,
+            data={"image_views": '["front"]'},
+            files=[("files", ("front.png", png(), "image/png"))],
+        )
+        assert trig.status_code in {200, 201}, trig.text
+        assert trig.json()["source_mode"] == "automated"

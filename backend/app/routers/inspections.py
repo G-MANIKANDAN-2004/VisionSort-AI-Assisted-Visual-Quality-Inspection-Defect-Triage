@@ -10,11 +10,22 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session, joinedload
 
 from ..auth import current_user, require_roles
-from ..config import ALLOWED_TYPES, ANALYSIS_MAX_SIDE, GEMINI_API_KEY, MAX_UPLOAD_MB, STORAGE_DIR
-from ..database import get_db
+from ..config import (
+    ALLOWED_TYPES,
+    ANALYSIS_MAX_SIDE,
+    CONTAINER_MEMORY_MB,
+    ENABLE_LOCAL_CLIP,
+    ENABLE_TORCHVISION_FALLBACK,
+    GEMINI_API_KEY,
+    LOW_MEMORY_MODE,
+    MAX_UPLOAD_MB,
+    MODELS_DIR,
+    STORAGE_DIR,
+)
+from ..database import get_db, is_sqlite
 from ..models import Inspection, InspectionImage, InspectionRun, Prediction, Product, ReferenceImage, Review, UploadedImage, User
 from ..schemas import BulkDeleteIn, InspectionOut, ReviewIn
-from ..services import annotate, detector, preprocess, triage
+from ..services import annotate, category_classifier, detector, preprocess, triage
 from ..services.category_config import public_config
 from ..services.category_config import for_category
 from ..services.category_classifier import classify, classify_multi_view
@@ -103,6 +114,26 @@ def to_out(i: Inspection) -> InspectionOut:
 def categories_config(_: User = Depends(current_user)):
     """Supported category views and whether real category weights are installed."""
     return public_config()
+
+
+@router.get("/ai-status")
+def ai_status(_: User = Depends(current_user)):
+    """Safe non-secret runtime readiness summary for Render/Docker diagnostics."""
+    gemini_key, gemini_model = category_classifier._effective_gemini_config()
+    return {
+        "gemini_configured": bool(gemini_key),
+        "gemini_model": gemini_model,
+        "gemini_last_error": category_classifier._last_gemini_error,
+        "low_memory_mode": LOW_MEMORY_MODE,
+        "container_memory_mb": CONTAINER_MEMORY_MB,
+        "openclip_enabled": ENABLE_LOCAL_CLIP,
+        "torchvision_enabled": ENABLE_TORCHVISION_FALLBACK,
+        "yolo_classifier_present": category_classifier.CLASSIFIER_PATH.is_file(),
+        "models_dir": str(MODELS_DIR),
+        "storage_dir": str(STORAGE_DIR),
+        "database_backend": "sqlite" if is_sqlite else "postgresql",
+        "database_persistent": not is_sqlite,
+    }
 
 
 @router.post("/classify")

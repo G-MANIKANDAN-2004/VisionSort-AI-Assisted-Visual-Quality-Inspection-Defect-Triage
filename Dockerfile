@@ -5,7 +5,9 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/backend \
+    STORAGE_DIR=/data/storage \
     MODELS_DIR=/app/models \
+    REFERENCE_LIBRARY_DIR=/app/backend/Reference_Images \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1 \

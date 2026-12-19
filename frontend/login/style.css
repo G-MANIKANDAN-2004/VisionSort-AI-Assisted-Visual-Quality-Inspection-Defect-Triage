@@ -8,4 +8,5 @@
 .otp-banner{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#f4efff;color:#2c1d63;font-size:13px;line-height:1.45;text-align:left}
 .otp-input{letter-spacing:6px;text-align:center;font-weight:800!important;font-size:20px!important}
 .otp-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 4px}
-.auth-card.is-otp .divider,.auth-card.is-otp .alternate-actions,.auth-card.is-otp .register-prompt{display:none}
+.auth-card.is-otp .divider,.auth-card.is-otp .alternate-actions,.auth-card.is-otp .register-prompt,.auth-card.is-qr .divider,.auth-card.is-qr .alternate-actions,.auth-card.is-qr .register-prompt{display:none}
+.qr-panel{text-align:center}.qr-svg-frame{width:240px;height:240px;margin:10px auto 12px;padding:10px;border:1.5px solid #d9def1;border-radius:18px;background:#fff;display:grid;place-items:center;box-shadow:0 8px 24px #49378914;color:#58617e;font-size:13px}.qr-svg-frame svg{width:100%;height:100%;display:block;border-radius:8px}

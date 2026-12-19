@@ -35,7 +35,15 @@ export async function api(path, options = {}) {
   } finally {
     if (timer) clearTimeout(timer);
   }
-  if (response.status === 401) { if (token() && useAuth) logout(); throw new Error('Email or password is incorrect, or your session has expired.'); }
+  if (response.status === 401) {
+    let detail = '';
+    try {
+      const body = await response.json();
+      if (typeof body?.detail === 'string') detail = body.detail;
+    } catch { }
+    if (token() && useAuth) logout();
+    throw new Error(detail || 'Email or password is incorrect, or your session has expired.');
+  }
   if (!response.ok) { let message = `Request failed (${response.status})`; try { const body = await response.json(); const detail = body.detail; if (typeof detail === 'string') message = detail; else if (Array.isArray(detail)) message = detail.map(item => { const where = Array.isArray(item.loc) ? item.loc.filter(x => x !== 'body').join('.') : '', what = item.msg || item.message || 'Invalid value'; return where ? `${where}: ${what}` : String(what) }).join('; '); else if (detail && typeof detail === 'object') message = detail.message || JSON.stringify(detail); else if (body.message) message = body.message; } catch { } throw new Error(message); }
   return response.status === 204 ? null : response.json();
 }

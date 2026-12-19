@@ -9,6 +9,16 @@ const otpMessage=document.querySelector('#otp-message');
 const verifyOtpBtn=document.querySelector('#verify-otp-button');
 const resendOtpBtn=document.querySelector('#resend-otp-button');
 const backToAuthBtn=document.querySelector('#back-to-auth-button');
+const qrSignInBtn=document.querySelector('#qr-signin-button');
+const qrPanel=document.querySelector('#qr-panel');
+const qrSvgFrame=document.querySelector('#qr-svg-frame');
+const qrStatus=document.querySelector('#qr-status');
+const refreshQrBtn=document.querySelector('#refresh-qr-button');
+const closeQrBtn=document.querySelector('#close-qr-button');
+const qrApprovePanel=document.querySelector('#qr-approve-panel');
+const confirmQrBtn=document.querySelector('#confirm-qr-button');
+const cancelQrApproveBtn=document.querySelector('#cancel-qr-approve-button');
+const qrApproveMessage=document.querySelector('#qr-approve-message');
 const nameField=document.querySelector('#name-field');
 const nameInput=document.querySelector('#name');
 const password=document.querySelector('#password');
@@ -17,6 +27,14 @@ const submit=document.querySelector('#submit-button');
 let registering=false;
 let pendingOtpState=null;
 let resendTimer=null;
+let qrPollTimer=null;
+let qrCountdownTimer=null;
+let activeQrSession=null;
+
+const urlParams=new URLSearchParams(location.search);
+const pendingQrSessionId=(urlParams.get('qr_session')||'').trim();
+const pendingQrCode=(urlParams.get('qr_code')||'').trim();
+const isQrApprovalMode=Boolean(pendingQrSessionId&&pendingQrCode);
 
 function setNotice(text,success=false,target=message){target.textContent=text;target.classList.toggle('success',success)}
 function startResendCooldown(seconds=30){
@@ -58,6 +76,96 @@ function exitOtpStep(){
   form.hidden=false;
   updateMode();
 }
+function stopQrTimers(){
+  clearInterval(qrPollTimer);
+  clearInterval(qrCountdownTimer);
+  qrPollTimer=null;
+  qrCountdownTimer=null;
+}
+function exitQrMode(){
+  stopQrTimers();
+  activeQrSession=null;
+  card.classList.remove('is-qr');
+  qrPanel.hidden=true;
+  qrApprovePanel.hidden=true;
+  form.hidden=false;
+  updateMode();
+}
+async function finishAuth(accessToken,noticeTarget=message){
+  localStorage.setItem('visionsort_token',accessToken);
+  if(isQrApprovalMode){
+    try{
+      const res=await api('/api/auth/qr/approve',{method:'POST',body:{session_id:pendingQrSessionId,qr_code:pendingQrCode}});
+      setNotice(res.message||'Desktop QR sign-in approved. Returning to your dashboard…',true,noticeTarget);
+      history.replaceState({},'',location.pathname);
+      setTimeout(()=>location.href='../dashboard/',900);
+      return;
+    }catch(error){
+      setNotice(error.message||'Could not approve QR session; signing in locally…',false,noticeTarget);
+    }
+  }
+  setNotice('Sign-in successful. Opening your dashboard…',true,noticeTarget);
+  location.href='../dashboard/';
+}
+async function startQrSignIn(){
+  stopQrTimers();
+  card.classList.add('is-qr');
+  form.hidden=true;
+  otpForm.hidden=true;
+  qrApprovePanel.hidden=true;
+  qrPanel.hidden=false;
+  document.querySelector('#form-title').innerHTML='QR Code <span>Sign In</span>';
+  document.querySelector('#form-subtitle').textContent='Scan the QR code below using a signed-in device or your phone.';
+  qrSvgFrame.textContent='Generating QR code…';
+  setNotice('Waiting for scan…',true,qrStatus);
+  try{
+    const session=await api('/api/auth/qr/start',{method:'POST',auth:false});
+    activeQrSession=session;
+    qrSvgFrame.innerHTML=session.qr_svg;
+    let remaining=Number(session.expires_in_seconds||180);
+    setNotice(`Expires in ${remaining}s · Scan to sign in`,true,qrStatus);
+    qrCountdownTimer=setInterval(()=>{
+      remaining-=1;
+      if(remaining<=0){
+        stopQrTimers();
+        setNotice('QR code expired. Click Refresh QR Code.',false,qrStatus);
+      }else if(activeQrSession){
+        setNotice(`Expires in ${remaining}s · Waiting for mobile approval…`,true,qrStatus);
+      }
+    },1000);
+    qrPollTimer=setInterval(async()=>{
+      if(!activeQrSession)return;
+      try{
+        const st=await api(`/api/auth/qr/status/${encodeURIComponent(activeQrSession.session_id)}?secret=${encodeURIComponent(activeQrSession.qr_code)}`,{auth:false});
+        if(st.status==='approved'&&st.access_token){
+          stopQrTimers();
+          localStorage.setItem('visionsort_token',st.access_token);
+          setNotice('QR sign-in approved! Opening your dashboard…',true,qrStatus);
+          location.href='../dashboard/';
+        }else if(st.status==='expired'||st.status==='consumed'){
+          stopQrTimers();
+          setNotice('QR code expired. Click Refresh QR Code.',false,qrStatus);
+        }
+      }catch(error){
+        stopQrTimers();
+        setNotice(error.message||'QR check failed.',false,qrStatus);
+      }
+    },2000);
+  }catch(error){
+    qrSvgFrame.textContent='QR unavailable';
+    setNotice(error.message||'Could not generate QR sign-in code.',false,qrStatus);
+  }
+}
+function enterQrApproveScreen(){
+  card.classList.add('is-qr');
+  form.hidden=true;
+  otpForm.hidden=true;
+  qrPanel.hidden=true;
+  qrApprovePanel.hidden=false;
+  document.querySelector('#form-title').innerHTML='Approve <span>QR Sign-In</span>';
+  document.querySelector('#form-subtitle').textContent='Confirm on this signed-in device to open VisionSort on your computer.';
+  setNotice('',true,qrApproveMessage);
+}
 function updateMode(){
   card.classList.toggle('is-register',registering);
   nameField.hidden=!registering;nameInput.required=registering;
@@ -72,6 +180,28 @@ function updateMode(){
 }
 document.querySelector('#register-toggle').addEventListener('click',()=>{registering=!registering;updateMode()});
 backToAuthBtn.addEventListener('click',exitOtpStep);
+qrSignInBtn?.addEventListener('click',startQrSignIn);
+refreshQrBtn?.addEventListener('click',startQrSignIn);
+closeQrBtn?.addEventListener('click',exitQrMode);
+confirmQrBtn?.addEventListener('click',async()=>{
+  confirmQrBtn.disabled=true;
+  setNotice('Approving desktop sign-in…',true,qrApproveMessage);
+  try{
+    const res=await api('/api/auth/qr/approve',{method:'POST',body:{session_id:pendingQrSessionId,qr_code:pendingQrCode}});
+    setNotice(res.message||'Desktop sign-in approved! You can return to your computer.',true,qrApproveMessage);
+    history.replaceState({},'',location.pathname);
+  }catch(error){
+    setNotice(error.message,false,qrApproveMessage);
+    if(String(error.message||'').toLowerCase().includes('session')){
+      localStorage.removeItem('visionsort_token');
+      setTimeout(()=>exitQrMode(),900);
+    }
+  }finally{confirmQrBtn.disabled=false}
+});
+cancelQrApproveBtn?.addEventListener('click',()=>{
+  localStorage.removeItem('visionsort_token');
+  exitQrMode();
+});
 document.querySelector('#toggle-password').addEventListener('click',event=>{
   const shown=password.type==='text';password.type=shown?'password':'text';
   event.currentTarget.setAttribute('aria-label',shown?'Show password':'Hide password');
@@ -92,7 +222,7 @@ async function configureGoogle(){
       window.google.accounts.id.initialize({client_id:config.client_id,auto_select:false,callback:async response=>{
         if(!response.credential){setNotice('Google did not return a verified sign-in. Try again.');return}
         submit.disabled=true;
-        try{const result=await api('/api/auth/google',{method:'POST',auth:false,body:JSON.stringify({credential:response.credential})});localStorage.setItem('visionsort_token',result.access_token);setNotice('Google sign-in successful. Opening your dashboard…',true);location.href='../dashboard/'}
+        try{const result=await api('/api/auth/google',{method:'POST',auth:false,body:JSON.stringify({credential:response.credential})});await finishAuth(result.access_token,message)}
         catch(error){setNotice(error.message)}finally{submit.disabled=false}
       }});
       window.google.accounts.id.renderButton(slot,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',width:Math.min(320,Math.max(220,Math.floor(slot.getBoundingClientRect().width)))});
@@ -116,9 +246,7 @@ form.addEventListener('submit',async event=>{
     }
     const res=await api('/api/auth/login',{method:'POST',auth:false,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({username:email,password:secret})});
     if(res.access_token){
-      localStorage.setItem('visionsort_token',res.access_token);
-      setNotice('Signed in. Opening your dashboard…',true);
-      location.href='../dashboard/';
+      await finishAuth(res.access_token,message);
       return;
     }
     enterOtpStep('LOGIN',res.email||email,res.message);
@@ -136,9 +264,7 @@ otpForm.addEventListener('submit',async event=>{
   try{
     const endpoint=pendingOtpState.purpose==='REGISTER'?'/api/auth/register/verify-otp':'/api/auth/login/verify-otp';
     const result=await api(endpoint,{method:'POST',auth:false,body:JSON.stringify({email:pendingOtpState.email,otp:code})});
-    localStorage.setItem('visionsort_token',result.access_token);
-    setNotice(pendingOtpState.purpose==='REGISTER'?'Account verified and created. Opening dashboard…':'OTP verified. Signing you in…',true,otpMessage);
-    location.href='../dashboard/';
+    await finishAuth(result.access_token,otpMessage);
   }catch(error){setNotice(error.message,false,otpMessage)}
   finally{verifyOtpBtn.disabled=false}
 });
@@ -155,3 +281,11 @@ resendOtpBtn.addEventListener('click',async()=>{
     resendOtpBtn.disabled=false;
   }
 });
+
+if(isQrApprovalMode){
+  if(localStorage.getItem('visionsort_token')){
+    enterQrApproveScreen();
+  }else{
+    setNotice('Sign in on this device (or use Google) to approve the QR login request.',true);
+  }
+}

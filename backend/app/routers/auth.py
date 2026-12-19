@@ -1,21 +1,26 @@
 import hashlib
+import hmac
 import json
+import os
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from ..auth import hash_password, verify_password, create_token, current_user
-from ..config import ALLOWED_TYPES, GOOGLE_CLIENT_ID, OTP_EXPIRY_MINUTES, STORAGE_DIR
+from ..config import ALLOWED_TYPES, FRONTEND_BASE_URL, GOOGLE_CLIENT_ID, OTP_EXPIRY_MINUTES, STORAGE_DIR
 from ..database import get_db
-from ..models import EmailOTP, PasswordResetToken, User
+from ..models import EmailOTP, PasswordResetToken, QRLoginSession, User
 from ..services import preprocess
+from ..services.qr_code import render_qr_svg
 from ..schemas import (
     ChangePasswordVerifyIn,
     ForgotPasswordIn,
@@ -23,6 +28,7 @@ from ..schemas import (
     LoginOtpVerifyIn,
     OtpResendIn,
     ProfileUpdateIn,
+    QrApproveIn,
     RegisterIn,
     RegisterOtpVerifyIn,
     ResetPasswordIn,
@@ -44,6 +50,38 @@ from ..services.email_otp import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 oauth_router = APIRouter(tags=["gmail-oauth"])
+_BOOT_GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID
+QR_EXPIRY_SECONDS = 180
+
+
+def _effective_google_client_id() -> str:
+    if GOOGLE_CLIENT_ID != _BOOT_GOOGLE_CLIENT_ID:
+        return (GOOGLE_CLIENT_ID or "").strip().strip('"').strip("'")
+    return (os.getenv("GOOGLE_CLIENT_ID") or GOOGLE_CLIENT_ID or "").strip().strip('"').strip("'")
+
+
+def _user_by_email(db: Session, email: str) -> User | None:
+    clean = (email or "").strip().lower()
+    if not clean:
+        return None
+    return db.query(User).filter(func.lower(User.email) == clean).first()
+
+
+def _qr_secret_hash(session_id: str, qr_code: str) -> str:
+    return hashlib.sha256(f"{session_id}:{qr_code}".encode("utf-8")).hexdigest()
+
+
+def _frontend_login_url(request: Request, session_id: str, qr_code: str) -> str:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if not origin:
+        referer = (request.headers.get("referer") or "").strip()
+        if referer:
+            parsed = urlparse(referer)
+            if parsed.scheme in {"http", "https"} and parsed.netloc:
+                origin = f"{parsed.scheme}://{parsed.netloc}"
+    if not origin:
+        origin = FRONTEND_BASE_URL.split(",")[0].strip().rstrip("/") or str(request.base_url).rstrip("/")
+    return f"{origin}/login/?qr_session={session_id}&qr_code={qr_code}"
 
 
 def _otp_response(purpose: str, email: str, message: str) -> dict:
@@ -59,7 +97,7 @@ def _otp_response(purpose: str, email: str, message: str) -> dict:
 
 @router.post("/register", status_code=202)
 def register(body: RegisterIn, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == body.email).first():
+    if _user_by_email(db, body.email):
         raise HTTPException(409, "Email already registered")
     clean_name = body.name.strip()
     issue_otp(
@@ -80,7 +118,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 @router.post("/register/verify-otp", status_code=201)
 def verify_register_otp(body: RegisterOtpVerifyIn, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
-    if db.query(User).filter(User.email == email).first():
+    if _user_by_email(db, email):
         raise HTTPException(409, "Email already registered")
     row = verify_otp_code(db, email, "REGISTER", body.otp)
     try:
@@ -106,7 +144,7 @@ def verify_register_otp(body: RegisterOtpVerifyIn, db: Session = Depends(get_db)
 @router.post("/login")
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     email = form.username.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = _user_by_email(db, email)
     if not user or not user.active or not verify_password(form.password, user.password_hash):
         raise HTTPException(401, "Wrong email or password")
     issue_otp(
@@ -126,7 +164,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.post("/login/verify-otp", response_model=TokenOut)
 def verify_login_otp(body: LoginOtpVerifyIn, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = _user_by_email(db, email)
     if not user or not user.active:
         raise HTTPException(401, "Account not found or disabled")
     verify_otp_code(db, user.email, "LOGIN", body.otp)
@@ -138,7 +176,7 @@ def resend_otp(body: OtpResendIn, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
     purpose = body.purpose.upper()
     if purpose == "REGISTER":
-        if db.query(User).filter(User.email == email).first():
+        if _user_by_email(db, email):
             raise HTTPException(409, "Email already registered")
         prev = (
             db.query(EmailOTP)
@@ -157,7 +195,9 @@ def resend_otp(body: OtpResendIn, db: Session = Depends(get_db)):
         )
         return _otp_response("REGISTER", email, f"A new registration OTP has been sent to {email}.")
 
-    user = db.query(User).filter(User.email == email, User.active.is_(True)).first()
+    user = _user_by_email(db, email)
+    if user and not user.active:
+        user = None
     if purpose == "LOGIN":
         if not user:
             raise HTTPException(401, "Account not found or disabled")
@@ -234,12 +274,14 @@ def gmail_oauth_callback(
 
 @router.get("/google/config")
 def google_config():
-    return {"enabled": bool(GOOGLE_CLIENT_ID), "client_id": GOOGLE_CLIENT_ID or None}
+    client_id = _effective_google_client_id()
+    return {"enabled": bool(client_id), "client_id": client_id or None}
 
 
 @router.post("/google", response_model=TokenOut)
 async def google_login(body: GoogleCredentialIn, db: Session = Depends(get_db)):
-    if not GOOGLE_CLIENT_ID:
+    client_id = _effective_google_client_id()
+    if not client_id:
         raise HTTPException(503, "Google sign-in is not configured. Set GOOGLE_CLIENT_ID on the backend.")
     try:
         async with httpx.AsyncClient(timeout=10) as client:
@@ -248,12 +290,12 @@ async def google_login(body: GoogleCredentialIn, db: Session = Depends(get_db)):
         claims = response.json()
     except (httpx.HTTPError, ValueError):
         raise HTTPException(401, "Google could not verify this sign-in. Please try again.")
-    if claims.get("aud") != GOOGLE_CLIENT_ID or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
+    if claims.get("aud") != client_id or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
         raise HTTPException(401, "Google credential was issued for a different application.")
     if claims.get("email_verified") not in (True, "true") or not claims.get("email") or not claims.get("sub"):
         raise HTTPException(401, "A verified Google email is required.")
     email = claims["email"].strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = _user_by_email(db, email)
     if user and not user.active:
         raise HTTPException(403, "This VisionSort account is disabled.")
     if not user:
@@ -267,12 +309,81 @@ async def google_login(body: GoogleCredentialIn, db: Session = Depends(get_db)):
     return TokenOut(access_token=create_token(user))
 
 
+@router.post("/qr/start")
+def qr_start(request: Request, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    session_id = uuid.uuid4().hex
+    qr_code = secrets.token_urlsafe(24)
+    row = QRLoginSession(
+        id=session_id,
+        secret_hash=_qr_secret_hash(session_id, qr_code),
+        status="PENDING",
+        expires_at=now + timedelta(seconds=QR_EXPIRY_SECONDS),
+        created_at=now,
+    )
+    db.add(row)
+    db.commit()
+    approval_url = _frontend_login_url(request, session_id, qr_code)
+    return {
+        "session_id": session_id,
+        "qr_code": qr_code,
+        "approval_url": approval_url,
+        "qr_svg": render_qr_svg(approval_url),
+        "expires_in_seconds": QR_EXPIRY_SECONDS,
+    }
+
+
+@router.get("/qr/status/{session_id}")
+def qr_status(session_id: str, secret: str, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    row = db.get(QRLoginSession, session_id)
+    if not row or not hmac.compare_digest(row.secret_hash, _qr_secret_hash(session_id, secret)):
+        raise HTTPException(404, "QR sign-in session not found.")
+    if row.status == "CONSUMED":
+        return {"status": "consumed"}
+    if row.expires_at <= now:
+        if row.status != "EXPIRED":
+            row.status = "EXPIRED"
+            db.commit()
+        return {"status": "expired"}
+    if row.status == "APPROVED" and row.user_id is not None:
+        user = db.get(User, row.user_id)
+        if not user or not user.active:
+            raise HTTPException(403, "This VisionSort account is disabled.")
+        row.status = "CONSUMED"
+        row.consumed_at = now
+        db.commit()
+        return {"status": "approved", "access_token": create_token(user), "token_type": "bearer"}
+    return {"status": "pending"}
+
+
+@router.post("/qr/approve")
+def qr_approve(body: QrApproveIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    row = db.get(QRLoginSession, body.session_id)
+    if not row or not hmac.compare_digest(row.secret_hash, _qr_secret_hash(body.session_id, body.qr_code)):
+        raise HTTPException(404, "QR sign-in session is invalid or not found.")
+    if row.expires_at <= now or row.status == "EXPIRED":
+        row.status = "EXPIRED"
+        db.commit()
+        raise HTTPException(410, "This QR code has expired. Generate a new QR code on the login page.")
+    if row.status in {"APPROVED", "CONSUMED"}:
+        raise HTTPException(409, "This QR sign-in request has already been used.")
+    row.user_id = user.id
+    row.status = "APPROVED"
+    row.approved_at = now
+    db.commit()
+    return {"status": "approved", "message": "QR sign-in approved. Returning to your computer…"}
+
+
 @router.post("/forgot-password", status_code=202)
 def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
     if not email_delivery_configured():
         raise HTTPException(503, gmail_unconfigured_message())
     email = body.email.strip().lower()
-    user = db.query(User).filter(User.email == email, User.active.is_(True)).first()
+    user = _user_by_email(db, email)
+    if user and not user.active:
+        user = None
     if user:
         issue_otp(
             db,
@@ -295,8 +406,8 @@ def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
         if not body.email:
             raise HTTPException(422, "Email is required with OTP verification.")
         email = body.email.strip().lower()
-        user = db.query(User).filter(User.email == email, User.active.is_(True)).first()
-        if not user:
+        user = _user_by_email(db, email)
+        if not user or not user.active:
             raise HTTPException(400, "Invalid email or verification OTP.")
         verify_otp_code(db, email, "PASSWORD_RESET", body.otp)
     elif body.token:

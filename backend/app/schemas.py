@@ -73,6 +73,11 @@ class GoogleCredentialIn(BaseModel):
     credential: str = Field(min_length=20)
 
 
+class QrApproveIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=64)
+    qr_code: str = Field(min_length=8, max_length=128)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

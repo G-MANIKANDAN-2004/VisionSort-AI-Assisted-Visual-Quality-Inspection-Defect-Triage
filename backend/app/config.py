@@ -19,12 +19,16 @@ def _resolve_project_path(raw: str, default: Path) -> Path:
 
 
 def _resolve_database_url(raw: str) -> str:
-    val = (raw or "").strip()
+    val = (raw or "").strip().strip('"').strip("'")
     if not val:
         return f"sqlite:///{(ROOT_DIR / 'visionsort.db').as_posix()}"
     if val.startswith("sqlite:///./"):
         rel = val[len("sqlite:///./"):]
         return f"sqlite:///{(ROOT_DIR / rel).as_posix()}"
+    if val.startswith("postgres://"):
+        return "postgresql+psycopg2://" + val[len("postgres://"):]
+    if val.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + val[len("postgresql://"):]
     return val
 
 
@@ -93,7 +97,7 @@ DEFAULT_CONF_THRESHOLD = float(os.getenv("DEFAULT_CONF_THRESHOLD", "0.6"))
 DEFAULT_FAIL_COUNT = int(os.getenv("DEFAULT_FAIL_COUNT", "2"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip().strip('"').strip("'")
 GMAIL_SENDER = (os.getenv("GMAIL_SENDER") or os.getenv("GMAIL_SENDER_EMAIL") or os.getenv("GMAIL_FROM") or "").strip().strip('"').strip("'")
 GMAIL_CLIENT_ID = os.getenv("GMAIL_CLIENT_ID", "").strip().strip('"').strip("'")
 GMAIL_CLIENT_SECRET = os.getenv("GMAIL_CLIENT_SECRET", "").strip().strip('"').strip("'")

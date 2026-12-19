@@ -325,3 +325,63 @@ def test_multi_angle_gemini_reuses_single_analysis_without_redundant_calls(monke
         by_view = {img["view_name"]: img for img in body["images"]}
         assert len(by_view["front"]["predictions"]) == 1
         assert len(by_view["back"]["predictions"]) == 0
+
+
+def test_database_url_normalizes_render_postgres_schemes():
+    from app.config import _resolve_database_url
+
+    assert _resolve_database_url("postgres://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert _resolve_database_url("postgresql://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+    assert _resolve_database_url("postgresql+psycopg2://u:p@host:5432/db") == "postgresql+psycopg2://u:p@host:5432/db"
+
+
+def test_qr_signin_generates_scannable_qr_and_issues_single_use_jwt(monkeypatch):
+    import cv2
+    import numpy as np
+    from app.services.qr_code import encode_qr_matrix
+
+    with TestClient(app) as c:
+        tok, _, created_user = _register_and_login_via_otp(
+            c, monkeypatch, "QR User", "qr-user@example.test", "VisionPass123"
+        )
+        # Verify mixed-case login works seamlessly after registration
+        from app.services import email_otp
+        sent_otps = []
+        monkeypatch.setattr(email_otp, "SMTP_HOST", "smtp.test")
+        monkeypatch.setattr(email_otp, "SMTP_USERNAME", "user")
+        monkeypatch.setattr(email_otp, "SMTP_PASSWORD", "secret")
+        monkeypatch.setattr(email_otp, "SMTP_FROM", "noreply@example.test")
+        monkeypatch.setattr(email_otp, "send_otp_email", lambda em, rname, purpose, otp: (sent_otps.append(otp), "smtp")[1])
+        relogin = c.post("/api/auth/login", data={"username": "  QR-USER@Example.Test ", "password": "VisionPass123"})
+        assert relogin.status_code == 200
+        verify_relogin = c.post("/api/auth/login/verify-otp", json={"email": "QR-USER@example.test", "otp": sent_otps[-1]})
+        assert verify_relogin.status_code == 200 and "access_token" in verify_relogin.json()
+
+        start = c.post("/api/auth/qr/start")
+        assert start.status_code == 200, start.text
+        qr_data = start.json()
+        assert "<svg" in qr_data["qr_svg"]
+        matrix = np.array(encode_qr_matrix(qr_data["approval_url"]), dtype=np.uint8)
+        padded = np.pad(matrix, 4, constant_values=0)
+        img = cv2.resize(((1 - padded) * 255).astype(np.uint8), (380, 380), interpolation=cv2.INTER_NEAREST)
+        decoded_url, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
+        assert decoded_url == qr_data["approval_url"]
+
+        st1 = c.get(f"/api/auth/qr/status/{qr_data['session_id']}", params={"secret": qr_data["qr_code"]})
+        assert st1.status_code == 200 and st1.json() == {"status": "pending"}
+
+        approve = c.post(
+            "/api/auth/qr/approve",
+            headers={"Authorization": f"Bearer {tok}"},
+            json={"session_id": qr_data["session_id"], "qr_code": qr_data["qr_code"]},
+        )
+        assert approve.status_code == 200 and approve.json()["status"] == "approved"
+
+        st2 = c.get(f"/api/auth/qr/status/{qr_data['session_id']}", params={"secret": qr_data["qr_code"]})
+        assert st2.status_code == 200 and st2.json()["status"] == "approved"
+        qr_jwt = st2.json()["access_token"]
+        me = c.get("/api/auth/me", headers={"Authorization": f"Bearer {qr_jwt}"})
+        assert me.status_code == 200 and me.json()["email"] == created_user["email"]
+
+        st3 = c.get(f"/api/auth/qr/status/{qr_data['session_id']}", params={"secret": qr_data["qr_code"]})
+        assert st3.status_code == 200 and st3.json() == {"status": "consumed"}

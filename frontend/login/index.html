@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f3ff">
   <title>Sign In | VisionSort</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <link rel="stylesheet" href="reference-tuning.css?v=3">
 </head>
 <body>
@@ -51,13 +51,30 @@
           </div>
           <p class="form-message" id="otp-message" role="status" aria-live="polite"></p>
         </form>
+        <div id="qr-panel" class="qr-panel" hidden>
+          <p class="otp-banner">Scan this QR code with a phone camera and sign in or tap <strong>Approve</strong> to open VisionSort here.</p>
+          <div id="qr-svg-frame" class="qr-svg-frame" aria-live="polite">Generating QR code…</div>
+          <p class="form-message success" id="qr-status" role="status" aria-live="polite"></p>
+          <div class="otp-actions">
+            <button class="text-button" id="refresh-qr-button" type="button">Refresh QR Code</button>
+            <button class="text-button" id="close-qr-button" type="button">Back to Sign In</button>
+          </div>
+        </div>
+        <div id="qr-approve-panel" class="qr-panel" hidden>
+          <p class="otp-banner">A browser is requesting to sign in using your VisionSort account via QR code.</p>
+          <button class="submit-button" id="confirm-qr-button" type="button">Approve Desktop Sign-In</button>
+          <div class="otp-actions">
+            <button class="text-button" id="cancel-qr-approve-button" type="button">Use Another Account</button>
+          </div>
+          <p class="form-message" id="qr-approve-message" role="status" aria-live="polite"></p>
+        </div>
         <div class="divider"><span></span><b>Or continue with</b><span></span></div>
-        <div class="alternate-actions"><div id="google-button-container" class="google-button-slot"><span>Checking Google sign-in…</span></div><div class="outline-button unavailable" title="QR sign-in is not configured"><b class="qr-mark">▦</b> QR sign-in not configured</div></div>
+        <div class="alternate-actions"><div id="google-button-container" class="google-button-slot"><span>Checking Google sign-in…</span></div><button id="qr-signin-button" class="outline-button" type="button"><b class="qr-mark">▦</b> Sign in with QR</button></div>
         <p class="register-prompt"><span id="account-prompt">Don’t have an account?</span> <button id="register-toggle" type="button">Create an Account</button></p>
       </div>
     </section>
   </main>
-  <script type="module" src="script.js?v=4"></script>
+  <script type="module" src="script.js?v=5"></script>
 </body>
 </html>
 

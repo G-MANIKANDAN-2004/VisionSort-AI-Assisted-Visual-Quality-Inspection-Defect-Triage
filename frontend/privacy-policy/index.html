@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="VisionSort Privacy Policy — what information VisionSort collects, how OTP emails and uploaded product images are processed, how inspection results are stored, and how to delete your data.">
+  <title>Privacy Policy | VisionSort</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+    :root { --bg: #f3f5f9; --card: #ffffff; --border: #d5dde9; --ink: #0f172a; --muted: #475569; --accent: #3b5bdb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.65 'DM Sans', Arial, sans-serif; }
+    header { background: #fff; border-bottom: 1px solid var(--border); padding: 14px 5%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 800 20px/1 Manrope, Arial, sans-serif; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, #4361ee, #3451d1); color: #fff; font: 800 18px/1 Manrope, Arial, sans-serif; }
+    nav { display: flex; gap: 18px; align-items: center; font-size: 14px; font-weight: 600; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a:hover, nav a.active { color: var(--accent); }
+    main { max-width: 860px; margin: 34px auto; padding: 0 18px 48px; }
+    article { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 34px 36px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); }
+    h1 { margin: 0 0 6px; font: 800 30px/1.2 Manrope, Arial, sans-serif; letter-spacing: -.5px; }
+    .updated { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+    h2 { margin: 26px 0 8px; font: 700 18px/1.3 Manrope, Arial, sans-serif; color: var(--ink); }
+    p, li { color: #334155; }
+    ul { padding-left: 20px; margin: 8px 0 14px; }
+    footer { text-align: center; padding: 18px; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--accent); text-decoration: none; margin: 0 8px; font-weight: 600; }
+    @media (max-width: 640px) { article { padding: 24px 20px; } h1 { font-size: 24px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../landing/"><span class="brand-icon">V</span><span>VisionSort</span></a>
+    <nav aria-label="Legal navigation">
+      <a href="../landing/">Home</a>
+      <a class="active" href="./" aria-current="page">Privacy Policy</a>
+      <a href="../terms-of-service/">Terms of Service</a>
+      <a href="../login/">Sign In</a>
+    </nav>
+  </header>
+
+  <main>
+    <article>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: December 19, 2026</p>
+
+      <p>VisionSort ("we", "our", or "the platform") is an AI-assisted visual product identification and quality inspection web application. This Privacy Policy describes what information VisionSort collects, how verification emails and uploaded product images are handled, and how you can delete your data.</p>
+
+      <h2>1. Information We Collect</h2>
+      <ul>
+        <li><strong>Account &amp; Profile Details:</strong> Your full name, email address, assigned role (such as inspector, supervisor, or administrator), optional profile avatar photo, and securely salted PBKDF2 password hash.</li>
+        <li><strong>Session &amp; Device Preferences:</strong> Authentication JWT tokens stored in your browser and optional local UI preferences (such as Light/Dark theme selection and date formatting).</li>
+        <li><strong>Uploaded Product &amp; Reference Images:</strong> Front, back, and side product photographs, live camera captures, product names/categories/materials, and reference comparison images submitted through the application.</li>
+      </ul>
+
+      <h2>2. How Email Addresses Are Used for OTP Authentication</h2>
+      <ul>
+        <li>Your email address is used to send 6-digit One-Time Passcodes (OTPs) required to verify account creation, sign-in, forgot-password recovery, and password updates.</li>
+        <li>OTPs are stored only as HMAC-SHA256 hashes, expire automatically after 5 minutes, allow a maximum of 5 verification attempts, and are invalidated immediately after use.</li>
+        <li>When VisionSort uses Google Gmail API OAuth to send verification emails, it requests only the narrow <code>gmail.send</code> scope to dispatch OTP emails and never reads, indexes, or modifies your personal Gmail messages. We do not use your email address for third-party marketing.</li>
+      </ul>
+
+      <h2>3. How Uploaded Product Images Are Processed</h2>
+      <ul>
+        <li>Uploaded JPEG, PNG, or WebP images are validated for size, resolution, sharpness, and brightness before analysis.</li>
+        <li>Images are processed by VisionSort's backend visual analysis pipeline to identify product type, category, and material characteristics, compare corresponding angles against available product references, and run configured defect-detection checks with annotated output overlays.</li>
+        <li>If optional AI vision providers (such as Gemini Vision) are enabled by the deployment administrator, uploaded images may be transmitted over HTTPS solely to generate product identification and inspection findings.</li>
+      </ul>
+
+      <h2>4. How Inspection Results Are Stored</h2>
+      <ul>
+        <li>Uploaded files, annotated result images, and profile photos are stored in VisionSort's backend file storage, while metadata, AI predictions, matching summaries, and human review decisions (<code>PASS</code>, <code>FAIL</code>, or <code>NEEDS_REVIEW</code>) are persisted in the application database.</li>
+        <li>Authorized workspace members can review historical records in <strong>Inspection History</strong>, <strong>Inspection Results</strong>, and <strong>Product Management</strong>.</li>
+      </ul>
+
+      <h2>5. Data Deletion &amp; User Controls</h2>
+      <ul>
+        <li>You can delete individual or bulk inspection records in <strong>Inspection History</strong> and individual or bulk product profiles (along with their associated inspections, uploaded images, and reference photos) in <strong>Product Management</strong>; doing so deletes both the database rows and stored image files.</li>
+        <li>You can replace or remove your profile photo at any time from <strong>Settings &amp; Profile</strong> or the top-right profile menu.</li>
+        <li>To request complete deletion of your account or stored data, contact the administrator at the email address below.</li>
+      </ul>
+
+      <h2>6. Contact</h2>
+      <p>For privacy questions or data deletion requests, contact: <a href="mailto:manikandangoff@gmail.com">manikandangoff@gmail.com</a>.</p>
+    </article>
+  </main>
+
+  <footer>
+    <a href="../landing/">VisionSort Home</a> ·
+    <a href="../terms-of-service/">Terms of Service</a> ·
+    <a href="../login/">Sign In</a>
+  </footer>
+</body>
+</html>

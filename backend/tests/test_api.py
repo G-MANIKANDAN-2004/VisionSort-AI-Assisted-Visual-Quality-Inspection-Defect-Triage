@@ -440,3 +440,41 @@ def test_ai_status_gemini_fenced_json_and_station_trigger(monkeypatch):
         )
         assert trig.status_code in {200, 201}, trig.text
         assert trig.json()["source_mode"] == "automated"
+
+
+def test_unclassified_category_hint_does_not_mislabel_as_seeded_product(monkeypatch):
+    from app.services import category_classifier
+
+    monkeypatch.setattr(category_classifier, "LOW_MEMORY_MODE", True)
+    monkeypatch.setattr(category_classifier, "ENABLE_LOCAL_CLIP", False)
+    monkeypatch.setattr(category_classifier, "ENABLE_TORCHVISION_FALLBACK", False)
+    monkeypatch.setattr(category_classifier, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(category_classifier, "_clip_bundle", None)
+
+    from PIL import ImageDraw
+
+    distinct = Image.new("RGB", (320, 240), (225, 215, 195))
+    draw = ImageDraw.Draw(distinct)
+    draw.rectangle((40, 40, 280, 200), fill=(70, 50, 40))
+    d_buf = io.BytesIO()
+    distinct.save(d_buf, "PNG")
+    distinct_bytes = d_buf.getvalue()
+
+    with TestClient(app) as c:
+        tok, _, _ = _register_and_login_via_otp(c, monkeypatch, "Hint User", "hint-user@example.test", "VisionPass123")
+        headers = {"Authorization": f"Bearer {tok}"}
+        files = [
+            ("front_image", ("front.png", distinct_bytes, "image/png")),
+            ("back_image", ("back.png", distinct_bytes, "image/png")),
+        ]
+        res = c.post(
+            "/api/inspections/multi-angle",
+            headers=headers,
+            data={"category_hint": "Plastic", "image_views": '["front", "back"]'},
+            files=files,
+        )
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["product_name"] == "Unidentified (Plastic)"
+        assert body["product_name"] != "Bottle cap"
+        assert body["verdict"] == "NEEDS_REVIEW"

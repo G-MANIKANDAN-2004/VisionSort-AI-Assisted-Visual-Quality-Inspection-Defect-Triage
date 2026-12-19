@@ -419,6 +419,11 @@ def _get_clip_bundle():
     """Load OpenCLIP ViT-B-32 once (skipped automatically on low-memory containers <= 1024 MB)."""
     global _clip_bundle, _clip_load_failed
     if not ENABLE_LOCAL_CLIP:
+        logger.warning(
+            "OpenCLIP disabled: LOW_MEMORY_MODE=%s, ENABLE_LOCAL_CLIP=%s",
+            LOW_MEMORY_MODE,
+            ENABLE_LOCAL_CLIP,
+        )
         return None
     if _clip_bundle is not None:
         return _clip_bundle
@@ -510,6 +515,12 @@ def _get_clip_bundle():
         }
         return _clip_bundle
     except Exception:
+        logger.exception(
+            "OpenCLIP initialization failed (MODELS_DIR=%s, LOW_MEMORY_MODE=%s, ENABLE_LOCAL_CLIP=%s)",
+            MODELS_DIR,
+            LOW_MEMORY_MODE,
+            ENABLE_LOCAL_CLIP,
+        )
         _clip_load_failed = True
         return None
 

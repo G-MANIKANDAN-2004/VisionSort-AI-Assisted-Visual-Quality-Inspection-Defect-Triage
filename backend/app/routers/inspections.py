@@ -368,8 +368,9 @@ async def create_inspection(
     all_products = db.query(Product).options(joinedload(Product.reference_images)).all()
     matching = await run_in_threadpool(match_reference_images, [(item["view"], item["image"]) for item in processed], _snapshot_products(all_products), STORAGE_DIR)
     matched_from_ref = False
-    if not product and matching.get("best_match"):
-        product = db.get(Product, matching["best_match"]["product_id"])
+    best_ref = matching.get("best_match")
+    if not product and best_ref and (matching.get("verified_match") or float(best_ref.get("similarity") or 0) >= 0.92):
+        product = db.get(Product, best_ref["product_id"])
         matched_from_ref = bool(product)
     category_confidence = None
     detected_category = product.category if product else "UNKNOWN"
@@ -502,16 +503,14 @@ async def create_inspection(
             if not product:
                 product = profile_for_category(detected_category)
         elif not product and category_hint:
-            product = profile_for_category(category_hint)
+            product = profile_for_category(category_hint, allow_fallback=False) or profile_for_category(category_hint)
             if product:
                 detected_category = category_hint if joint_cls.get("status") != "classified" else detected_category
-                product_type = product.product_type or product.name if not product_type else product_type
                 identification_status = "manual_category"
     elif not product and category_hint:
-        product = profile_for_category(category_hint)
+        product = profile_for_category(category_hint, allow_fallback=False) or profile_for_category(category_hint)
         if product:
             detected_category = category_hint if joint_cls.get("status") != "classified" else detected_category
-            product_type = product.product_type or product.name if not product_type else product_type
             identification_status = "manual_category"
 
     if not product:
@@ -578,8 +577,13 @@ async def create_inspection(
         matching["selected_product_matches"] = candidate["product_id"] == product.id
 
     first_cls = joint_cls if joint_cls.get("status") == "classified" else (next((c for c in classifications if c), None) or joint_cls or {})
-    product_name = first_cls.get("product_name") or (product.name if product else "")
-    material = first_cls.get("material") or (product.material if product else "")
+    if identification_status == "manual_category" and not first_cls.get("product_name"):
+        product_name = f"Unidentified ({category_hint})" if category_hint else "Unidentified Product"
+        if not first_cls.get("product_type"):
+            product_type = ""
+    else:
+        product_name = first_cls.get("product_name") or (product.name if product else "")
+    material = first_cls.get("material") or ("" if identification_status == "manual_category" else (product.material if product else ""))
     characteristics = first_cls.get("characteristics") or joint_cls.get("characteristics") or ""
     shape_structure = first_cls.get("shape_structure") or ""
     usage_desc = first_cls.get("usage") or ""

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ..config import GEMINI_API_KEY, GEMINI_MODEL, MODELS_DIR
-from .category_classifier import _get_clip_bundle, analyze_with_gemini
+from .category_classifier import _effective_gemini_config, _get_clip_bundle, analyze_with_gemini
 from .category_config import for_category
 
 try:  # optional heavy dependency
@@ -199,7 +199,10 @@ def detect(
             dets.append(Detection(names[int(b.cls)], float(b.conf), x1 / W, y1 / H, (x2 - x1) / W, (y2 - y1) / H))
         return dets, f"yolo:{path.name}", False
 
-    if GEMINI_API_KEY:
+    gemini_key, gemini_model = _effective_gemini_config()
+    if GEMINI_API_KEY and not gemini_key:
+        gemini_key = GEMINI_API_KEY
+    if gemini_key or (isinstance(vision_analysis, dict) and str(vision_analysis.get("provider") or "").startswith("gemini:")):
         analysis = vision_analysis or analyze_with_gemini(img)
         if analysis is not None:
             dets = []
@@ -219,7 +222,7 @@ def detect(
                 except (TypeError, ValueError):
                     continue
             uncertain = analysis.get("condition") == "UNCERTAIN" and not dets
-            return dets, f"gemini:{GEMINI_MODEL}", uncertain
+            return dets, f"gemini:{gemini_model or GEMINI_MODEL}", uncertain
 
     clip_scan = _detect_with_clip_opencv(img, labels)
     if clip_scan is not None:
